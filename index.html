@@ -2541,7 +2541,7 @@ canvas#game { touch-action: none; }
   #collectionPanel h2, #mapPanel h2 { margin-top: 4px !important; }
 }
 @media (min-width: 900px) {
-  .panel-topbar { top: -40px; margin: -40px -48px 10px; padding-left: 22px; }
+  .panel-topbar { top: -28px; margin: -28px -48px 10px; padding-left: 54px; }
 }
 #collectionPanel, #mapPanel, #albumPanel { padding-top: 28px; }
 #collectionPanel .gallery-kicker { display: none; }
@@ -2560,6 +2560,16 @@ canvas#game { touch-action: none; }
   top:100%; height:26px; pointer-events:none;
   background:linear-gradient(180deg, rgba(9,13,36,.92), rgba(9,13,36,0)); }
 #collectionPanel, #mapPanel { scroll-padding-top: 92px; }
+/* tester 2026-12-27: on desktop the corridor showed the back pill
+   twice - clipped at the top-left corner and again as the big
+   bottom button. Desktop keeps only the bottom button; on phones
+   the bottom button is hidden, so the top pill stays the way back. */
+@media (min-width: 900px) {
+  #mapPanel .panel-topbar { display: none; }
+  #mapPanel { padding-top: 40px; }
+}
+.map-home-row { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+.map-home-row .big-btn, .map-home-row .ghost-btn { margin-top:0; }
 /* flight-end notice (tester 2026-12-27): the end of a flight used to
    arrive as a small bottom toast that any other toast could replace,
    then the puzzle simply took over. A dedicated centre plaque now
@@ -2717,7 +2727,7 @@ body.flight-end-on #langBtn { display:none !important; }
  </div>
  <p class="controls-note">按住上升 · 拖曳轉向 · 雙擊衝刺<br>溫柔障礙扣半心，烏鴉與暴風雲扣一心</p>
  <button class="text-link-btn" id="restartLink" hidden>從第一幅重飛</button>
- <p class="baseline-line">基準版「星夜降落」v182 · 2026-12-27</p>
+ <p class="baseline-line">基準版「星夜降落」v183 · 2026-12-27</p>
  </section>
 
  <section class="overlay" id="pausePanel" hidden>
@@ -2761,6 +2771,7 @@ body.flight-end-on #langBtn { display:none !important; }
  <button class="ghost-btn" id="mapBtn2"> 夜航走廊</button>
  <button class="ghost-btn" id="collectionBtn3"> 收藏冊・拼圖</button>
  <button class="ghost-btn" id="boardBtn2"> 看本機榜單</button>
+ <button class="ghost-btn" id="homeBtnEnd">回首頁</button>
  <!-- tester repeat-play: the 50-frame wall buried the continue/
       retry buttons below the fold on the death settlement -->
  <div class="wall mini" id="endWall" aria-label="展覽牆"></div>
@@ -2869,7 +2880,7 @@ body.flight-end-on #langBtn { display:none !important; }
  <button class="ghost-btn" id="boardBtn" style="margin-top:0;min-height:52px"> 本機榜單</button>
  </div>
  <p style="margin:8px 0 2px;font-size:12.5px;color:#ffe9c9">隨機一幅、依順序繼續都是<b>單幅結算</b>：飛完看本關分與本關最佳，不進累積榜。</p>
- <button class="big-btn" id="closeMapBtn">回到遊戲</button>
+ <div class="map-home-row"><button class="big-btn" id="closeMapBtn">回到遊戲</button><button class="ghost-btn" id="homeBtnMap">回首頁</button></div>
  </section>
 
  <section class="overlay" id="riddlePanel" hidden>
@@ -3007,8 +3018,8 @@ body.flight-end-on #langBtn { display:none !important; }
  the sprite scale; climbScale keeps vertical flight matched to the
  stage height, so lane-to-lane time is the same everywhere too. */
  var REF_W = 390, REF_H = 844;
- function paceScale() { return clamp(W / REF_W, 0.72, 1.75); } /* cap: see above; <=682px stages unchanged */
- /* Baseline 「星夜降落」v182 (2026-12-27): one pace on phone and
+ function paceScale() { return clamp(W / REF_W, 0.72, 1.35); } /* cap lowered 1.75 -> 1.35 (tester 2026-12-27: desktop still a touch fast): desktop scroll ~459 -> ~354px/s, obstacle warning time ~2.3s -> ~2.9s at 1440px, painting seconds unchanged (dist is reference units), stages <=526px incl. phones untouched */
+ /* Baseline 「星夜降落」v183 (2026-12-27): one pace on phone and
  desktop. The old wide-stage 1.42x flightPace made a desktop
  painting last 30-54s against the phone's 42-76s and cut obstacle
  reaction time to 0.70x, so speed, duration, spawn cadence,
@@ -3018,7 +3029,7 @@ body.flight-end-on #langBtn { display:none !important; }
  spacing in seconds on 390px and 1440px alike; the paceScale cap
  above only slows the on-screen pixel speed on wide stages, which
  lengthens obstacle warning time there instead of shortening it. */
- var BASELINE = { name: "星夜降落", version: "v182", date: "2026-12-27" };
+ var BASELINE = { name: "星夜降落", version: "v183", date: "2026-12-27" };
  window.__opalBaseline = BASELINE;
  function flightPace() { return 1; }
  function sizeScale() { return viewScale() / 0.848; }
@@ -9960,12 +9971,13 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  function openMap() {
  var backLbl = panelBackLabel();
  $("closeMapBtn").textContent = backLbl; $("closeMapBtnTop").textContent = backLbl;
+ $("homeBtnMap").hidden = backLbl === "回首頁";
  hideVeil();
  renderMap();
  $("mapPanel").hidden = false;
  $("mapPanel").scrollTop = 0;
  syncUnderlay();
- try { $("closeMapBtnTop").focus({ preventScroll: true }); } catch (e) {}
+ try { ($("seqBtn").disabled ? $("closeMapBtn") : $("seqBtn")).focus({ preventScroll: true }); } catch (e) {}
  }
  function renderCollectionPage() {
  var list = rangeList(0, SCENES.length);
@@ -14374,6 +14386,20 @@ never a straight gold seam across it */
  ["mapBtn", "mapBtn2"].forEach(function (id) { $(id).addEventListener("click", openMap); });
  $("closeMapBtn").addEventListener("click", function () { $("mapPanel").hidden = true; ensurePanelVisible(); });
  $("closeMapBtnTop").addEventListener("click", function () { $("mapPanel").hidden = true; ensurePanelVisible(); });
+ /* tester 2026-12-27: after a flight there was no direct way home -
+    settlement and corridor only looped between each other. One
+    goHome for both: every panel closes, the start panel returns. */
+ function goHome() {
+ PANEL_IDS.forEach(function (id) { $(id).hidden = id !== "startPanel"; });
+ mode = "ready";
+ document.body.classList.add("not-flying");
+ resetInput();
+ refreshStartPanel();
+ $("startPanel").scrollTop = 0;
+ syncUnderlay();
+ }
+ $("homeBtnEnd").addEventListener("click", goHome);
+ $("homeBtnMap").addEventListener("click", goHome);
  $("lumiBtn").addEventListener("pointerdown", function (ev) {
  ev.preventDefault(); ev.stopPropagation(); tryLumiSkill();
  });
@@ -14730,7 +14756,8 @@ Object.assign(D,{
 "還差 1 題・選完自動進畫廊":"1 pick left - auto to gallery"});
 /* tester repeat-play: collection book no longer names an unfound
    treasure (it leaked riddle Q1); translate the masked label */
-Object.assign(D,{"寶物？？？ 未找到":"Treasure ??? - not found yet"});
+Object.assign(D,{"梵谷・向日葵花瓶": "Van Gogh - Sunflowers in a Vase", "克林姆・金箔幾何": "Klimt - Gold-Leaf Geometry", "慕夏・新藝術花框": "Mucha - Art Nouveau Flower Frame", "北齋・巨浪與富士山": "Hokusai - The Great Wave and Mt. Fuji", "梵谷・黃昏與烏鴉": "Van Gogh - Dusk and Crows", "梵谷・夜晚教堂": "Van Gogh - The Church at Night", "梵谷・星夜村莊": "Van Gogh - The Starry Village", "夏卡爾・漂浮的夢": "Chagall - Floating Dream - A Tribute to Chagall", "秀拉・大碗島的星期天": "Seurat - Sunday on La Grande Jatte", "孟克・峽灣的晚霞": "Munch - Fjord at Sunset", "維梅爾・窗邊讀信的少女": "Vermeer - Girl Reading a Letter at an Open Window", "弗里德里希・霧海旅人": "Friedrich - Wanderer above the Sea of Fog", "米萊・奧菲莉亞": "Millais - Ophelia", "卡耶博特・雨天巴黎": "Caillebotte - Paris Street; Rainy Day", "哈默修伊・陽光塵舞": "Hammershoi - Sunbeams / Dust Motes Dancing in the Sunbeams", "吉約・再見": "Adieu - Adieu!", "伯頓・塔梯相會": "Burton - Hellelil and Hildebrand, the Meeting on the Turret Stairs", "德格朗熱・索頓斯托一家": "Des Granges - The Saltonstall Family", "麥康伯・夜與女兒睡眠": "Macomber - Night and Her Daughter Sleep", "杜塞・父子重逢": "Doucet - Reunion of Odysseus and Telemachus", "霍爾索・倒影": "Holsoe - Reflection", "比朗・乞丐的施捨": "Buland - Alms of a Beggar", "韋布・白貓頭鷹": "William James Webb - The White Owl", "西蒙內特・他有心臟": "Simonet - She Had a Heart", "莫雷諾・鐵柵求愛": "Moreno - Courting by the Window Grille", "德奧登克・聖週遊行": "Dehodencq - A Confraternity in Procession along Calle Génova", "戈梅斯・希爾・海港夜景": "Gomez Gil - Harbour at Night", "穆尼奧斯・朗塞斯瓦列斯回聲": "Munoz - Ecos de Roncesvalles", "安達魯西亞・白牆山村": "Andalusia - White-Walled Hill Village - Andalusian Watercolour Atmosphere", "萊頓・描影留念": "Leighton - Tracing His Shadow", "萊頓・一路平安": "Leighton - God speed", "海耶茲・吻": "Hayez - Il Bacio / The Kiss", "傑洛姆・羅馬奴隸市場": "Gerome - A Roman Slave Market", "柯利爾・戈黛娃夫人": "Collier - Lady Godiva", "沃特豪斯・夏洛特小姐": "Waterhouse - The Lady of Shalott", "布格羅・天使之歌": "Bouguereau - Song of the Angels", "梵谷・隆河的星夜": "Van Gogh - Starry Night Over the Rhône", "梵谷・夜晚露天咖啡座": "Van Gogh - Café Terrace at Night", "梵谷・杏花開了": "Van Gogh - Almond Blossom"});
+Object.assign(D,{"寶物？？？ 未找到":"Treasure ??? - not found yet","全屏切換":"Toggle full screen","評級星星":"Rating stars","飛行圖示說明":"Flight icon guide","星夜下花草小丘上的兔子塚，石碑刻著 RIP，旁邊有小燈籠":"A bunny mound on a flower hill under the starry night, its stone marked RIP, a small lantern beside it"});
 /* tester repeat-play: painting alt text and the commissioner's
    reaction heading now always render in Chinese and rely on this
    layer; 杏花 had no entry, so its alt could never translate */
@@ -14753,7 +14780,7 @@ Object.assign(D,{
 "開始夜航":"Start the flight",
 "收集":"collect","+1心":"+1 heart","-1心":"-1 heart","-半心":"-half heart",
 "Opal 開心地說：「對，就是這樣！委託人沒說出口的，你都猜到了。」":"Opal beams: \"Yes, exactly! You guessed even what the commissioner never said.\"",
-"基準版「星夜降落」v182 · 2026-12-27":"Baseline \u201cStarry Landing\u201d v182 \u00b7 2026-12-27",
+"基準版「星夜降落」v183 · 2026-12-27":"Baseline \u201cStarry Landing\u201d v183 \u00b7 2026-12-27",
 "朋友匯出的榜單檔案可以匯入合併，大家的紀錄就能排在同一張榜上。大家即時共看同一榜需要線上後端，尚未啟用。":"Import a friend's exported board file to merge everyone's records onto one board. A live shared board needs an online backend, not enabled yet.",
 "匯出榜單":"Export board",
 "匯入朋友的榜單":"Import a friend's board"});
@@ -14780,7 +14807,7 @@ Object.assign(D,{"再穿一件，能力會疊加；同部位會直接換下—�
 "同部位互斥：點同部位的新裝飾會換下舊的；組合技搭檔同部位也能一起穿，預覽即時更新。":"One piece per spot: tapping a new piece for the same spot swaps the old one out; combination-skill partners can share a spot. The preview updates live.",
 "同部位互斥：點同部位的新裝飾會換下舊的；披肩與換裝不能疊穿。預覽即時更新。":"One piece per spot: tapping a new piece swaps the old one out; a capelet and an outfit cannot be layered. The preview updates live.",
 "同部位（頭／耳、頸肩／胸前、手持）互斥，穿新的會換下舊的，不會疊在一起；披肩與換裝也不能疊穿，穿披肩會脫下換裝、穿換裝會脫下披肩。預覽即時顯示。":"One piece per spot (head/ear, neck/chest, hand): a new piece swaps the old one out, never stacked; a capelet and an outfit cannot be layered either - wearing one takes the other off. The preview updates live."});
-Object.assign(D,{"依順序繼續":"Continue in order","依順序繼續（都飛過了）":"Continue in order (all flown)","只選沒飛過的":"Only paintings not flown yet","取消勾選可重玩已飛過的":"Uncheck to replay ones already flown","已解鎖的都飛過了，取消勾選就能重玩。":"Everything unlocked has been flown - uncheck to replay.","隨機一幅、依順序繼續都是":"A random painting or continuing in order is","隨機一幅和依順序繼續都在走廊裡。":"Random and continue-in-order are both in the corridor."});
+Object.assign(D,{"依順序繼續":"Continue in order","依順序繼續（都飛過了）":"Continue in order (all flown)","只選沒飛過的":"Only paintings not flown yet","取消勾選可重玩已飛過的":"Uncheck to replay ones already flown","已解鎖的都飛過了，取消勾選就能重玩。":"Everything unlocked has been flown - uncheck to replay.","隨機一幅、依順序繼續都是":"A random painting or continuing in order is ","隨機一幅和依順序繼續都在走廊裡。":"Random and continue-in-order are both in the corridor."});
 Object.assign(D,{
 "兩問全對！":"Both correct!",
 "對了一問":"One of the two",
@@ -14825,7 +14852,7 @@ function T(s){
     [/^\u25b6 繼續夜航・第 (\d+) 幅$/, function(a){return "\u25b6 Continue \u00b7 painting "+a;}],
     [/^繼續夜航・第 (\d+) 幅$/, function(a){return "Continue \u00b7 painting "+a;}],
     [/^▶ 依順序繼續：(.+)$/, function(a){return "▶ Continue in order: "+T(a);}],
-    [/^還沒飛過 (\d+) 幅，隨機或依順序都會選還沒飛過的。$/, function(a){return a+" paintings not flown yet - random and in-order both pick from those.";}],
+    [/^還沒飛過 (\d+) 幅，隨機或依順序都會選還沒飛過的。$/, function(a){return a+(a==="1"?" painting":" paintings")+" not flown yet - random and in-order both pick from those.";}],
     [/^可選 (\d+) 幅，含已飛過的，可重玩刷高分、補收集。$/, function(a){return a+" paintings to choose from, including ones already flown - replay for score and collection.";}],
     [/^(.+?)說：「([\s\S]+)」Opal 小聲說：「([\s\S]+)」$/, function(a,b,c){return T(a)+' says: "'+T(b)+'" Opal whispers: "'+T(c)+'"';}],
     [/^(.+?)說完了。Opal：「([\s\S]+)」$/, function(a,b){return T(a)+' has finished. Opal: "'+T(b)+'"';}],
@@ -14962,7 +14989,7 @@ function T(s){
     [/^\s*(.+?)(（還沒找到）| 還沒找到| 已找回| )・寶物收集 (\d+) \/ (\d+)$/, function(a,st,b,c){return (T(a)||a)+(st.indexOf("已找回")>=0?" (recovered)":st.indexOf("還沒找到")>=0?" (not found yet)":"")+" - Treasures collected "+b+" / "+c;}],
     [/^寶物收集 (\d+) \/ (\d+)$/, function(a,b){return "Treasures collected "+a+" / "+b;}],
     [/^(.+?)毛色$/, function(a){return T(a)+" fur";}],
-    [/^「[\s\S]+」(?:、[\s\S]+)?$/, function(a){
+    [/^(「[\s\S]+」(?:、[\s\S]+)?)$/, function(a){
       return a.split("、").map(function(x){var q=x.match(/^「(.+)」$/);return q?"\""+(T(q[1])||q[1])+"\"":(T(x)||x);}).join(", ");}],
     [/^你猜的故事（(.+?)，答對 (\d+)\/3，\+(\d+) 分(・金券 \+1（金券分 \+30）)?）：([\s\S]+) (?:真正的故事在下面，看看哪一題跟你想的不一樣。|真正的故事還鎖著，收集滿線索卡再來對照。)( 稱號「(.+?)」)?( 線索卡全齊了，完整的故事解說已經打開！| 還缺 (\d+) 張線索卡，缺的那幾段先鎖著，等你收集到再看。)( 這次跳過了飛行，故事獎勵先不發；飛完這一幅再猜，獎勵還在。| 這一幅的故事獎勵已經領過了，這次就當複習。)?$/,
       function(style,ok,pts,ticket,picks,titleWrap,title,rest,missing,note){
@@ -14983,7 +15010,7 @@ function T(s){
     [/^已收集的碎片 (\d+) \/ 9（亮起來的就是你找到的）$/, function(a){return "Pieces collected "+a+" / 9 (the lit ones are yours)";}],
     [/^小任務完成 \+(\d+)$/, function(a){return "Side mission complete +"+a;}]
   ];
-  for (var i=0;i<P.length;i++){ m=s.match(P[i][0]); if(m){ var out=P[i][1].apply(null,m.slice(1)); if(out && out.indexOf("null")<0 && out.indexOf("undefined")<0) return out; } }
+  for (var i=0;i<P.length;i++){ m=s.match(P[i][0]); if(m){ var out=null; try{ out=P[i][1].apply(null,m.slice(1)); }catch(e){ out=null; } if(out && out.indexOf("null")<0 && out.indexOf("undefined")<0) return out; } }
   // greedy longest-key replacement: concatenated explanations
   // (description + labels + artist notes in one text node) translate
   // piece by piece instead of staying Chinese
