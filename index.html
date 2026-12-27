@@ -4,8 +4,9 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
-<link rel="icon" type="image/png" sizes="192x192" href="assets/favicon.png" />
-<link rel="apple-touch-icon" href="assets/favicon.png" />
+<link rel="icon" type="image/png" sizes="192x192" href="assets/favicon.png?v=187" />
+<link rel="shortcut icon" type="image/png" href="assets/favicon.png?v=187" />
+<link rel="apple-touch-icon" href="assets/favicon.png?v=187" />
 <link rel="preload" as="image" href="assets/hero.jpg" media="(max-width: 899px)">
 <link rel="preload" as="image" href="assets/hero-wide.jpg" media="(min-width: 900px)">
 <title>畫廊夜航 Opal</title>
@@ -2662,6 +2663,21 @@ body.flight-end-on #langBtn { display:none !important; }
 .board-share-row { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:10px; }
 .board-share-row .ghost-btn { margin-top:0; min-height:48px; }
 .board-share-note { font-size:12px !important; color:#c9d4ff !important; max-width:min(420px,92vw); line-height:1.7; }
+/* tester 2026-12-27: wardrobe preview text was sliced at the left
+   edge on desktop — 94vw children inside the padded panel overflow
+   the content box and the centred flex column pushes the overflow
+   off both sides. Cap every collection child to the padded content
+   width and give the abilities copy a real left inset. */
+#collectionPanel { overflow-x: clip; }
+#collectionPanel > *:not(.panel-topbar) { max-width: 100%; }
+.decor-preview { width: min(940px, 100%); margin-left: auto; margin-right: auto; }
+.decor-abilities { padding-left: max(18px, 2.2vw); padding-right: max(18px, 2.2vw); overflow-wrap: break-word; }
+@media (min-width: 900px) {
+  #collectionPanel { padding-left: 24px; padding-right: 24px; }
+  .book-wrap, .book-tabs, .wardrobe-wrap, .wardrobe-tabs,
+  .map-grid, .collection-grid, .map-sec, .wall, .wall-hint,
+  .collection-progress, .decor-preview { width: min(940px, 100%); }
+}
 </style>
 </head>
 <body class="not-flying">
@@ -2728,7 +2744,7 @@ body.flight-end-on #langBtn { display:none !important; }
  </div>
  <p class="controls-note">按住上升 · 拖曳轉向 · 雙擊衝刺<br>溫柔障礙扣半心，烏鴉與暴風雲扣一心</p>
  <button class="text-link-btn" id="restartLink" hidden>從第一幅重飛</button>
- <p class="baseline-line">基準版「星夜降落」v185 · 2026-12-27</p>
+ <p class="baseline-line">基準版「星夜降落」v187 · 2026-12-27</p>
  </section>
 
  <section class="overlay" id="pausePanel" hidden>
@@ -3030,7 +3046,7 @@ body.flight-end-on #langBtn { display:none !important; }
  spacing in seconds on 390px and 1440px alike; the paceScale cap
  above only slows the on-screen pixel speed on wide stages, which
  lengthens obstacle warning time there instead of shortening it. */
- var BASELINE = { name: "星夜降落", version: "v185", date: "2026-12-27" };
+ var BASELINE = { name: "星夜降落", version: "v187", date: "2026-12-27" };
  window.__opalBaseline = BASELINE;
  function flightPace() { return 1; }
  function sizeScale() { return viewScale() / 0.848; }
@@ -5515,7 +5531,9 @@ var emoStepName = null, emoStepUntil = 0, emoNodAt = -10;
  src.indexOf("assets/opal-garment/") === 0 ||
  src.indexOf("assets/opal-mask/") === 0 ||
  src.indexOf("assets/opal-shawl/") === 0) && src.indexOf("?") < 0)
- src += "?v=7";
+ src += src.indexOf("outfit-31") >= 0 ? "?v=186" : "?v=7";
+ else if (src.indexOf("outfit-31") >= 0)
+ src = src.replace(/\?v=\d+/, "?v=186");
  if (!TILE_IMGS[src]) TILE_IMGS[src] = loadImg(src);
  return TILE_IMGS[src];
  }
@@ -9645,7 +9663,7 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  painting), then swaps to the baked thumb in the wardrobe face
  when ready — never every card wearing the same bare placeholder
  while the idle bake queue catches up (tester: 換裝小圖同圖) */
- items.push({ img: "assets/opal-outfit/outfit-" + i + ".webp?v=5", charImg: true, wear: { outfit: i },
+ items.push({ img: "assets/opal-outfit/outfit-" + i + ".webp?v=" + (i === 31 ? 186 : 5), charImg: true, wear: { outfit: i },
  reg: i >= 8 ? "outfitNew" : "outfitOld", locked: !owned,
  name: owned ? o.label : "？？？",
  ability: owned ? SCENES[o.scene].artist + "主題" : (o.unlock ? o.unlock.text : "飛完對應畫作後開啟"),
@@ -14828,7 +14846,7 @@ Object.assign(D,{
 "開始夜航":"Start the flight",
 "收集":"collect","+1心":"+1 heart","-1心":"-1 heart","-半心":"-half heart",
 "Opal 開心地說：「對，就是這樣！委託人沒說出口的，你都猜到了。」":"Opal beams: \"Yes, exactly! You guessed even what the commissioner never said.\"",
-"基準版「星夜降落」v185 · 2026-12-27":"Baseline \u201cStarry Landing\u201d v185 \u00b7 2026-12-27",
+"基準版「星夜降落」v187 · 2026-12-27":"Baseline \u201cStarry Landing\u201d v187 \u00b7 2026-12-27",
 "朋友匯出的榜單檔案可以匯入合併，大家的紀錄就能排在同一張榜上。大家即時共看同一榜需要線上後端，尚未啟用。":"Import a friend's exported board file to merge everyone's records onto one board. A live shared board needs an online backend, not enabled yet.",
 "匯出榜單":"Export board",
 "匯入朋友的榜單":"Import a friend's board"});
