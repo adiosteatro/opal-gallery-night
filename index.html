@@ -2717,7 +2717,7 @@ body.flight-end-on #langBtn { display:none !important; }
  </div>
  <p class="controls-note">按住上升 · 拖曳轉向 · 雙擊衝刺<br>溫柔障礙扣半心，烏鴉與暴風雲扣一心</p>
  <button class="text-link-btn" id="restartLink" hidden>從第一幅重飛</button>
- <p class="baseline-line">基準版「星夜降落」v181 · 2026-12-27</p>
+ <p class="baseline-line">基準版「星夜降落」v182 · 2026-12-27</p>
  </section>
 
  <section class="overlay" id="pausePanel" hidden>
@@ -2993,24 +2993,32 @@ body.flight-end-on #langBtn { display:none !important; }
  phone needed ~1.8s — same numbers, a fifth of the relative speed.
  Speeds, spawn offsets and background scroll are now authored in
  reference units for a 390x844 phone and multiplied by paceScale()
- (stage width / 390) when they become screen pixels, so crossing
- time, warning time and spacing feel identical on phone and
- desktop. Level distance (dist) stays in reference units, so the
+ when they become screen pixels. paceScale grows with stage width
+ only up to a cap (below): uncapped, a 1920px desktop scrolled at
+ ~1290px/s against the phone's ~261px/s while Opal's sprite grew
+ barely 1.6x, so flight read as a blur even though crossing time
+ matched on paper (tester, GitHub Pages desktop: speed far too
+ fast). Capped, desktop scrolls at ~460px/s, obstacles take about
+ twice as long to reach her (more reaction time, same spacing in
+ seconds), and she simply sees further ahead. Level distance
+ (dist) stays in reference units, so the
  78-122s painting lengths and saved flight snapshots are untouched
  by screen size. sizeScale keeps catch/hit/vacuum radii matched to
  the sprite scale; climbScale keeps vertical flight matched to the
  stage height, so lane-to-lane time is the same everywhere too. */
  var REF_W = 390, REF_H = 844;
- function paceScale() { return clamp(W / REF_W, 0.72, 10); }
- /* Baseline 「星夜降落」v181 (2026-12-27): one pace on phone and
+ function paceScale() { return clamp(W / REF_W, 0.72, 1.75); } /* cap: see above; <=682px stages unchanged */
+ /* Baseline 「星夜降落」v182 (2026-12-27): one pace on phone and
  desktop. The old wide-stage 1.42x flightPace made a desktop
  painting last 30-54s against the phone's 42-76s and cut obstacle
  reaction time to 0.70x, so speed, duration, spawn cadence,
  score rate and difficulty all differed by device. paceScale()
  already equalises crossing time across widths, so flightPace
- is 1 everywhere: same seconds per painting, same warning time,
- same spawn spacing on 390px and 1440px alike. */
- var BASELINE = { name: "星夜降落", version: "v181", date: "2026-12-27" };
+ is 1 everywhere: same seconds per painting and same spawn
+ spacing in seconds on 390px and 1440px alike; the paceScale cap
+ above only slows the on-screen pixel speed on wide stages, which
+ lengthens obstacle warning time there instead of shortening it. */
+ var BASELINE = { name: "星夜降落", version: "v182", date: "2026-12-27" };
  window.__opalBaseline = BASELINE;
  function flightPace() { return 1; }
  function sizeScale() { return viewScale() / 0.848; }
@@ -3249,7 +3257,7 @@ body.flight-end-on #langBtn { display:none !important; }
  a touch slower), and SCENE_LENS scales with it below so each
  painting lasts its shorter 42-76s. Spawn spacing in seconds is
  eased slightly in update so faster flight is not a wall of
- obstacles. paceScale() keeps crossing time identical on desktop. */
+ obstacles. paceScale() caps desktop pixel speed (see paceScale). */
  var f = idx === 8 ? 0.78 : idx === 19 ? 0.82 : idx === 22 ? 0.86 : idx === 24 ? 0.84 : idx === 9 ? 0.88 : idx >= 15 ? 0.97 : idx >= 10 ? 1.04 : 1;
  return (198 + Math.min(idx, 9) * 7) * f * 1.32;
  }
@@ -13868,10 +13876,17 @@ never a straight gold seam across it */
  if ((lumiT > 0 || (sceneIdx === 8 && mode === "playing")) && mode === "playing") {
  if (!draw._lumiPos) draw._lumiPos = { x: player.x - 92 * s, y: player.y - 40 * s };
  var lp = draw._lumiPos;
- lp.x += (player.x - 92 * s - lp.x) * 0.06;
- lp.y += (player.y - 40 * s + Math.sin(tGlobal * 2.4) * 8 - lp.y) * 0.06;
+ /* time-based follow + sparkle rate: per-frame factors made both
+    run 2x+ faster on 120/144Hz desktop displays than on a 60Hz
+    phone, even though flight itself is fixed-timestep. */
+ var drawNowMs = performance.now();
+ var drawDt = draw._lastMs ? Math.min((drawNowMs - draw._lastMs) / 1000, 0.1) : 1 / 60;
+ draw._lastMs = drawNowMs;
+ var followK = 1 - Math.pow(1 - 0.06, drawDt * 60);
+ lp.x += (player.x - 92 * s - lp.x) * followK;
+ lp.y += (player.y - 40 * s + Math.sin(tGlobal * 2.4) * 8 - lp.y) * followK;
  drawLumi(lp.x, lp.y, s * 0.95, tGlobal);
- if (!reduced && Math.random() > 0.62 && particles.length < particleCap()) {
+ if (!reduced && Math.random() < 1 - Math.pow(0.62, drawDt * 60) && particles.length < particleCap()) {
  particles.push({ x: player.x - 92 * s + (Math.random() - 0.5) * 50,
  y: player.y - 40 * s + (Math.random() - 0.5) * 50,
  vx: -60 * paceScale(), vy: 20 * climbScale(), life: 0.7, t: 0, r: 2.4 + Math.random() * 2.4,
@@ -14738,7 +14753,7 @@ Object.assign(D,{
 "開始夜航":"Start the flight",
 "收集":"collect","+1心":"+1 heart","-1心":"-1 heart","-半心":"-half heart",
 "Opal 開心地說：「對，就是這樣！委託人沒說出口的，你都猜到了。」":"Opal beams: \"Yes, exactly! You guessed even what the commissioner never said.\"",
-"基準版「星夜降落」v181 · 2026-12-27":"Baseline \u201cStarry Landing\u201d v181 \u00b7 2026-12-27",
+"基準版「星夜降落」v182 · 2026-12-27":"Baseline \u201cStarry Landing\u201d v182 \u00b7 2026-12-27",
 "朋友匯出的榜單檔案可以匯入合併，大家的紀錄就能排在同一張榜上。大家即時共看同一榜需要線上後端，尚未啟用。":"Import a friend's exported board file to merge everyone's records onto one board. A live shared board needs an online backend, not enabled yet.",
 "匯出榜單":"Export board",
 "匯入朋友的榜單":"Import a friend's board"});
