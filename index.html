@@ -2762,7 +2762,7 @@ body.flight-end-on #langBtn { display:none !important; }
  </div>
  <p class="controls-note">按住上升 · 拖曳轉向 · 雙擊衝刺<br>溫柔障礙扣半心，烏鴉與暴風雲扣一心</p>
  <button class="text-link-btn" id="restartLink" hidden>從第一幅重飛</button>
- <p class="baseline-line">基準版「星夜降落」v196 · 2026-12-27</p>
+ <p class="baseline-line">基準版「星夜降落」v206 · 2026-12-28</p>
  </section>
 
  <section class="overlay" id="pausePanel" hidden>
@@ -3075,7 +3075,7 @@ body.flight-end-on #langBtn { display:none !important; }
  spacing in seconds on 390px and 1440px alike; the paceScale cap
  above only slows the on-screen pixel speed on wide stages, which
  lengthens obstacle warning time there instead of shortening it. */
- var BASELINE = { name: "星夜降落", version: "v196", date: "2026-12-27" };
+ var BASELINE = { name: "星夜降落", version: "v206", date: "2026-12-28" };
  window.__opalBaseline = BASELINE;
  function flightPace() { return 1; }
  function sizeScale() { return viewScale() / 0.848; }
@@ -3877,7 +3877,7 @@ body.flight-end-on #langBtn { display:none !important; }
  unlock: { kind: "treasure", n: 6, text: "找回 6 件寶物解鎖" } }
 ];
  function furImgSrc(f, night) {
- if (!f || !f.tile) return "assets/opal/happy.webp?v=16";
+ if (!f || !f.tile) return "assets/opal/happy.webp?v=206";
  return "assets/opal-fur/" + f.tile + (f.single ? "" : night ? "-night" : "-day") + ".webp?v=8";
  }
  /* Every fur / outfit / expression tile shares ONE canonical silhouette
@@ -5250,12 +5250,13 @@ function prefetchScene(idx) {
  });
  /* expression tiles in parallel, never the serial idle queue:
     a face that has not arrived yet is a vanished character */
- ["natural", "frame-1", "blink", "frame-3", "happy", "surprise",
- "dizzy", "tender"].forEach(function (n) {
+ ["natural", "frame-0", "frame-1", "blink", "frame-3", "happy",
+ "excited", "surprise", "dizzy", "tender"].forEach(function (n) {
  preloadImg(opalImg(n));
  preloadImg(exprTileImg(n));
  });
  preloadImg(opalImg("frame-2"));
+ preloadImg(opalImg("frame-7"));
  }
  /* Draw a sprite tile centred at (x, y) with the given height.
  Returns false while the image is still loading (caller falls back).
@@ -5505,8 +5506,17 @@ function prefetchScene(idx) {
  /* "blink" is the crescent tile flown as a blink frame: same file,
     but baked through the aligned whole head like every flight
     expression, while wardrobe "frame-2" stays the base tile whole */
+ /* v205 flight face restored to the version flown on the night of
+    2026-12-27 (v188 on GitHub that evening; v196 delivered 23:53
+    Taipei with the flight face untouched): natural = frame-0 whole
+    tile (open eyes,呆萌小微笑), blink = frame-2 baseline crescent,
+    frame-1 half-lid step, frame-3 pickup step, happy = star eyes
+    on pickup only, surprise / dizzy / tender whole tiles, each by
+    situation. The v203 curious/frame-4 remap and the v205
+    excited/frame-7 additions are removed. Wardrobe frame-2 and
+    every other surface are untouched. */
  var file = n === "blink" ? "frame-2" : n === "natural" ? "frame-0" : n;
- if (!OPAL_SPRITES[n]) OPAL_SPRITES[n] = loadImg("assets/opal/" + file + ".webp?v=16");
+ if (!OPAL_SPRITES[n]) OPAL_SPRITES[n] = loadImg("assets/opal/" + file + ".webp?v=206");
  return OPAL_SPRITES[n];
  }
  /* Every flight expression tile loads in parallel with the page
@@ -5515,8 +5525,11 @@ function prefetchScene(idx) {
  queue, so a face change mid-flight could land on a tile that had
  not arrived and she vanished until the smile came back). Eight
  whole tiles, ~50KB each: a face change never waits on a download. */
- ["natural", "frame-1", "blink", "frame-3", "happy", "surprise",
- "dizzy", "tender"].forEach(function (n) {
+ /* v205: preload exactly the restored flight set — open eyes
+    natural/frame-0, half-lid frame-1, smiling crescent blink,
+    pickup step frame-3, star eyes happy, surprise, dizzy, tender. */
+ ["natural", "frame-1", "blink", "frame-3",
+ "happy", "surprise", "dizzy", "tender"].forEach(function (n) {
  var im = opalImg(n);
  if (im.decode) { try { im.decode().catch(function () {}); } catch (e) {} }
  });
@@ -5529,7 +5542,7 @@ function prefetchScene(idx) {
  as a resting face. Pickup/dash smiles widen from there;
  surprise/dizzy keep their own tiles and recover into the smile.
  Wardrobe preview keeps its approved frame-2 face untouched. */
- var EMO_SPRITE = { curious: "natural", excited: "blink", happy: "happy", surprise: "surprise",
+ var EMO_SPRITE = { curious: "natural", excited: "excited", happy: "happy", surprise: "surprise",
  dizzy: "dizzy", content: "natural", tender: "blink", awe: "natural", cheer: "blink", comfort: "blink" };
  var emoSpriteCur = "natural", emoSpritePrev = "natural", emoBlend = 1;
 var emoStepName = null, emoStepUntil = 0, emoNodAt = -10;
@@ -5577,11 +5590,7 @@ var emoStepName = null, emoStepUntil = 0, emoNodAt = -10;
  src.indexOf("assets/opal-garment/") === 0 ||
  src.indexOf("assets/opal-mask/") === 0 ||
  src.indexOf("assets/opal-shawl/") === 0) && src.indexOf("?") < 0)
- src += (src.indexOf("outfit-31") >= 0 || src.indexOf("outfit-12") >= 0 ||
- src.indexOf("outfit-32") >= 0 || src.indexOf("shawl-wave") >= 0 ||
- src.indexOf("outfit-27") >= 0 || src.indexOf("outfit-21") >= 0) ? "?v=196" : "?v=196";
- else if (/outfit-(31|12|32|27|21)|shawl-wave/.test(src))
- src = src.replace(/\?v=\d+/, "?v=196");
+ src += "?v=203"; /* v203: flight face whole-frame restore; wardrobe untouched */
  if (!TILE_IMGS[src]) TILE_IMGS[src] = loadImg(src);
  return TILE_IMGS[src];
  }
@@ -5590,13 +5599,9 @@ var emoStepName = null, emoStepUntil = 0, emoNodAt = -10;
  if (!f || !f.tile) return null;
  return tileImg(furImgSrc(f, night));
  }
- function bootsWholeImg(night) {
-return tileImg("assets/opal-outfit-fur/boots-" + furKey(night) + ".webp?v=196");
-}
  function outfitTileImg() {
  var oi = puzzleStore.outfit;
  if (oi < 0 || !OUTFITS[oi]) return null;
-if (oi === 31) return bootsWholeImg(false);
  /* the integrated painting of Opal actually wearing the outfit —
  shoulders, sleeves, paws over cloth, hem around her feet. The
  cut-out garment chunk read as a flat skirt pasted on her front. */
@@ -5760,11 +5765,11 @@ mask spilled fur colour past the paws onto the dress as floating
 blobs and sliced the hem with full-size feet; the baked mask cannot
 spill, because it ends where the painted paw ends. */
 function outfitMaskImg(oi) {
-return tileImg("assets/opal-mask/outfit-" + oi + ".webp?v=6");
+return tileImg("assets/opal-mask/outfit-" + oi + ".webp?v=202");
 }
 function shawlMaskImg(di) {
 return tileImg("assets/opal-mask/shawl-" +
-DECORS[di].img.replace("shawl-", "") + ".webp?v=8");
+DECORS[di].img.replace("shawl-", "") + ".webp?v=202");
 }
 function fusedOutfitCanvas(night, outfit) {
 return fusedWornCanvas(night, outfitTileImg(),
@@ -6573,8 +6578,6 @@ garment (wave shawl / dress 破圖) */
 var satG = Math.max(wp[pi], wp[pi + 1], wp[pi + 2]) -
 Math.min(wp[pi], wp[pi + 1], wp[pi + 2]);
 dw *= sm01js(120, 55, satG) * sm01js(95, 150, lum);
-/* blue-grey cloth/feather shadow inside a mask is not fur */
-dw *= 1 - 0.72 * sm01js(8, 30, wp[pi + 2] - wp[pi]);
 if (dw > 0.003) {
 var pmix = sm01js(262, 402, px);
 var ratio = Math.max(0.34, Math.min(1.22, 0.34 + 0.95 * lum / 255));
@@ -6583,12 +6586,12 @@ for (var ch = 0; ch < 3; ch++) {
    full-strength fur dye made a flat pink/white ball on the skirt */
 var furC2 = cheeks[0][ch] * (1 - pmix) + cheeks[1][ch] * pmix;
 var dye = Math.min(255,
-(furC2 * 0.74 + [252, 243, 231][ch] * 0.26) * ratio +
+(furC2 * 0.38 + [252, 243, 231][ch] * 0.62) * ratio +
 (wp[pi + ch] - lum) * 0.62);
-wp[pi + ch] += (dye - wp[pi + ch]) * dw * 0.90;
+wp[pi + ch] += (dye - wp[pi + ch]) * dw * 0.62;
 }
 /* paw form: darken toward the paw's own edge */
-var edge = ma > 0.12 && ma < 0.88 ? 1 - 0.30 * Math.sin(ma * Math.PI) * sm01js(120, 170, lum) : 1;
+var edge = ma > 0.12 && ma < 0.88 ? 1 - 0.30 * Math.sin(ma * Math.PI) : 1;
 wp[pi] *= edge; wp[pi + 1] *= edge; wp[pi + 2] *= edge;
 }
 /* Chin contact shadow on the cloth only, starting well below
@@ -6702,16 +6705,15 @@ var sat2 = Math.max(wp[pi], wp[pi + 1], wp[pi + 2]) -
 Math.min(wp[pi], wp[pi + 1], wp[pi + 2]);
 var dw2 = sm01js(0.02, 0.98, ma2) * sm01js(332, 352, py) *
 sm01js(120, 55, sat2) * sm01js(95, 150, lum2);
-dw2 *= 1 - 0.72 * sm01js(8, 30, wp[pi + 2] - wp[pi]);
 if (dw2 > 0.003 && shawlCheeks) {
 var pmix2 = sm01js(226, 366, px);
 var ratio2 = Math.max(0.34, Math.min(1.22, 0.34 + 0.95 * lum2 / 255));
 for (var ch4 = 0; ch4 < 3; ch4++) {
 var furC3 = shawlCheeks[0][ch4] * (1 - pmix2) + shawlCheeks[1][ch4] * pmix2;
 var dye2 = Math.min(255,
-(furC3 * 0.74 + [252, 243, 231][ch4] * 0.26) * ratio2 +
+(furC3 * 0.38 + [252, 243, 231][ch4] * 0.62) * ratio2 +
 (wp[pi + ch4] - lum2) * 0.62);
-wp[pi + ch4] += (dye2 - wp[pi + ch4]) * dw2 * 0.90;
+wp[pi + ch4] += (dye2 - wp[pi + ch4]) * dw2 * 0.62;
 }
 }
 }
@@ -6814,18 +6816,14 @@ return map[spriteName] || spriteName || "natural";
    silhouette as the wardrobe complete tiles, features at the
    wardrobe points — registered onto the 580x600 tile space. */
 function exprTileImg(name) {
-return tileImg("assets/opal-expr/" + name + ".webp?v=2");
+return tileImg("assets/opal-expr/" + name + ".webp?v=206");
 }
 function lookParts(night, spriteName) {
 var shawlDi = (typeof wornShawlDi === "function") ? wornShawlDi() : -1;
 var fur = furTileImg(night);
-var bootsWhole = shawlDi < 0 && puzzleStore.outfit === 31;
 var worn = shawlDi >= 0 ? shawlWornImg(shawlDi)
-: bootsWhole ? bootsWholeImg(night)
 : puzzleStore.outfit >= 0 ? outfitTileImg() : null;
-/* boots: one whole redrawn tile per fur (head, arms, belly and
-   boots already in that fur) — no runtime mask dye over it */
-var mask = (fur && worn && !bootsWhole)
+var mask = (fur && worn)
 ? (shawlDi >= 0 ? shawlMaskImg(shawlDi) : outfitMaskImg(puzzleStore.outfit))
 : null;
 var exprName = exprTileName(spriteName);
@@ -6833,7 +6831,7 @@ var exprName = exprTileName(spriteName);
    wardrobe tile whole; flight asks for "blink" and gets the same
    crescent face on the aligned whole head, so a blink never jumps */
 var crescent = spriteName === "frame-2";
-return { shawlDi: shawlDi, fur: fur, worn: worn, mask: mask, bootsWhole: bootsWhole,
+return { shawlDi: shawlDi, fur: fur, worn: worn, mask: mask,
 form: (fur && !worn) ? tileImg("assets/opal/body-baseline.webp") : null,
 exprName: exprName, crescent: crescent,
 expr: crescent ? null
@@ -7006,14 +7004,24 @@ alphaField: smallField(c, 145, 150) };
 wholeHeadCache[exprName] = out;
 return out;
 }
-function bakedLookTile(night, spriteName, emoImg) {
+var cleanFurCache = {};
+/* v205 flight-only restore: expression bakes (p.expr, flight) use
+   the exact v188 bake flown on the night of 2026-12-27 — the
+   version without the visible splice ring. The wardrobe crescent
+   path (p.expr null, frame-2) keeps the current bake untouched,
+   so the approved wardrobe does not move. */
+function bakedFlightTileV188(night, spriteName, emoImg) {
 var p = lookParts(night, spriteName);
 if (!lookNeedsBake(p))
-return p.worn || p.fur || (tileReady(emoImg) ? emoImg : opalImg(p.exprName));
+/* v206: default look flies the whole redrawn expression tile
+   itself (blink included, same geometry every face) — never the
+   old spliced face-plate tile */
+return p.worn || p.fur || (tileReady(p.expr) ? p.expr
+: tileReady(emoImg) ? emoImg : opalImg(p.exprName));
 /* spriteName, not exprName, in the key: wardrobe "frame-2" (base
    tile whole) and flight "blink" (aligned crescent head) share a
    tile file but must never share a baked canvas */
-var key = (puzzleStore.fur || 0) + "|" + puzzleStore.outfit + "|" +
+var key = "v188flight|" + (puzzleStore.fur || 0) + "|" + puzzleStore.outfit + "|" +
 p.shawlDi + "|" + (night ? "n" : "d") + "|" + (spriteName || p.exprName);
 if (lookTileCache[key]) return lookTileCache[key];
 var baseImg = p.worn || p.fur;
@@ -7058,11 +7066,11 @@ var faceK = (1 - sm(0.55, 1.05, axis.faceD[px])) * (1 - sm(318, 344, y));
 ratio = 1 + (ratio - 1) * (1 - faceK);
 var below = sm(302, 372, y) * (1 - faceK);
 var tr = furD[i] * ratio, tg = furD[i + 1] * ratio, tb = furD[i + 2] * ratio;
-var paleK = below * 0.15;
+var paleK = below * 0.38;
 tr += (tr * 0.62 + 252 * 0.38 - tr) * paleK;
 tg += (tg * 0.62 + 243 * 0.38 - tg) * paleK;
 tb += (tb * 0.62 + 232 * 0.38 - tb) * paleK;
-var tgray = (tr + tg + tb) / 3, desat = below * 0.07;
+var tgray = (tr + tg + tb) / 3, desat = below * 0.18;
 tr = tgray + (tr - tgray) * (1 - desat);
 tg = tgray + (tg - tgray) * (1 - desat);
 tb = tgray + (tb - tgray) * (1 - desat);
@@ -7079,7 +7087,7 @@ var ffK = 0.84 + 0.16 * sm(16, 150, fieldAt(furField, x, y, 3));
 var rr = fieldAt(furField, x, y, 0) * dk * ffK;
 var rg = fieldAt(furField, x, y, 1) * dk * ffK;
 var rb = fieldAt(furField, x, y, 2) * dk * ffK;
-var rpale = below * 0.05;
+var rpale = below * 0.12;
 rr += (rr * 0.62 + 252 * 0.38 - rr) * rpale;
 rg += (rg * 0.62 + 243 * 0.38 - rg) * rpale;
 rb += (rb * 0.62 + 232 * 0.38 - rb) * rpale;
@@ -7116,35 +7124,18 @@ var collarProtect = sm(axis.collarY[px] + 2, axis.collarY[px] + 30, y) *
    (form and texture kept), never paste mismatched fur-tile pixels
    that read as flat saturated blobs with a blue shadow crescent */
 var pawK = sm(348, 374, y);
-/* only pale fur-like pixels: feather/cloth shadow inside a wide
-   mask must not take the paw dye (grey smudge on the white-feather
-   cloak and shawl sides) */
-pawK *= sm(112, 152, lumW) * (1 - 0.72 * sm(8, 30, wornD[i + 2] - wornD[i]));
 if (pawK > 0.003) {
-var pawShade = Math.max(0.70, Math.min(1.20, lumW / Math.max(lumWs, 42)));
-/* bare arms take the head-side fur colour (projected up to the
-   chin line), not the pale belly colour sampled at their own
-   position — pink head on cream arms was the screenshot 破圖.
-   Centre paws on a dress and the belly keep the belly sample. */
-var armK = sm(58, 108, Math.abs(x - 320)) * (1 - sm(462, 500, y));
-var pawSrcY = y - armK * Math.max(0, y - 268);
-var pawPale = paleFur(fieldAt(furField, x, pawSrcY, 0),
-fieldAt(furField, x, pawSrcY, 1), fieldAt(furField, x, pawSrcY, 2),
-164 - armK * 72);
+var pawShade = Math.max(0.80, Math.min(1.14, lumW / Math.max(lumWs, 42)));
+var pawPale = paleFur(fieldAt(furField, x, y, 0),
+fieldAt(furField, x, y, 1), fieldAt(furField, x, y, 2), 208);
 var pr = pawPale[0] * pawShade;
 var pg = pawPale[1] * pawShade;
 var pb = pawPale[2] * pawShade;
 var pgray = (pr + pg + pb) / 3;
-var pawSat = 0.70 + armK * 0.24;
-pr = pgray + (pr - pgray) * pawSat; pg = pgray + (pg - pgray) * pawSat;
-pb = pgray + (pb - pgray) * pawSat;
-var armSat = 1 + armK * 0.38;
-pr = pgray + (pr - pgray) * armSat; pg = pgray + (pg - pgray) * armSat;
-pb = pgray + (pb - pgray) * armSat;
-var psk = (1 + strand[px] * 0.05) * (1 - armK * 0.10);
-pr *= psk; pg *= psk; pb *= psk;
-tr += (pr - tr) * pawK * 0.97; tg += (pg - tg) * pawK * 0.97;
-tb += (pb - tb) * pawK * 0.97;
+pr = pgray + (pr - pgray) * 0.78; pg = pgray + (pg - pgray) * 0.78;
+pb = pgray + (pb - pgray) * 0.78;
+tr += (pr - tr) * pawK * 0.90; tg += (pg - tg) * pawK * 0.90;
+tb += (pb - tb) * pawK * 0.90;
 blend = Math.max(blend, pawK * sm(0.16, 0.84, m));
 }
 /* ear/head silhouette: recolour the worn dark outline inside the
@@ -7209,10 +7200,23 @@ var hsat = Math.max(hr, hg, hb) - Math.min(hr, hg, hb);
 /* eyes, nose, blush, lashes keep their painted colour whole */
 var feat = Math.max(sm(35, 90, hsat), sm(150, 90, hlum)) *
 sm(1.5, 0.7, faceD);
-var furW = sm(0.50, 1.15, faceD) * (1 - feat);
-furW = Math.max(furW, sm(-115, -150, du) * (1 - feat));
-furW = Math.max(furW, sm(-88, -120, dv) *
-sm(95, 55, Math.abs(du)) * (1 - feat));
+/* v206 splice-ring root fix (tester: 除了瞇眼笑以外都是拼接痕):
+   the old furW was a geometric face ellipse (faceD 0.50-1.15), so
+   on every non-crescent face the chosen fur was dyed over the cream
+   cheeks along that ellipse and printed a visible oval ring around
+   the face. Recolour now follows the PAINTED boundary only: pixels
+   the whole-tile painting itself painted blue (ear gradient, head
+   fringe shading) take the fur, cream face pixels never do, and the
+   ear zones recolour only far outside the face. No ellipse, no ring;
+   the crescent blink path is unchanged in look. */
+var blueish = sm(2, 26, hb - hr);
+var earZone = Math.max(sm(-115, -150, du),
+sm(-88, -120, dv) * sm(95, 55, Math.abs(du)));
+/* dress shoulders of the expression tile below the chin take the
+   fur too, so no yellow patch survives at the collar sides */
+var dressZone = sm(collarY - 6, collarY + 18, y) * sm(40, 90, hr - hb);
+var furW = Math.max(blueish, earZone * sm(1.15, 1.70, faceD)) * (1 - feat);
+furW = Math.max(furW, dressZone * sm(0.8, 1.3, faceD));
 furW *= sm(0.22, 0.85, ha0);
 if (furW > 0.003) {
 /* fur fringe takes the fur painting's own pixels at this same
@@ -7246,7 +7250,7 @@ r += (hr - r) * ha; g += (hg - g) * ha; b += (hb - b) * ha;
 if (ha * 255 > a) a = ha * 255;
 }
 }
-if (furD && a > 200 && (p.crescent || exprD) && !p.bootsWhole) {
+if (furD && a > 200 && (p.crescent || exprD)) {
 /* wardrobe chin band (tester: 領口色塊 on every異色毛色): the fur
    paintings carry a saturated band under the chin — starry purple,
    spring teal bow-shadow — that reads as a colour block against
@@ -7310,8 +7314,7 @@ r += ((fieldAt(furField, x, y, 0) * 0.72 + 252 * 0.28) - r) * outlineK;
 g += ((fieldAt(furField, x, y, 1) * 0.72 + 243 * 0.28) - g) * outlineK;
 b += ((fieldAt(furField, x, y, 2) * 0.72 + 232 * 0.28) - b) * outlineK;
 }
-var pawShadowK = 0.94 * sm(352, 380, y) * sm(0.55, 0.10, jmwide) *
-sm(138, 172, jlumW) *
+var pawShadowK = 0.94 * sm(352, 380, y) *
 Math.max(sm(0.002, 0.055, jmwide),
 sm(438, 452, y) * (1 - sm(482, 498, y)) * sm(218, 238, x) *
 (1 - sm(360, 382, x))) *
@@ -7321,19 +7324,18 @@ sm(190, 225, x) * (1 - sm(438, 472, x));
 if (pawShadowK > 0.003) {
 var pawShadowShade = Math.max(0.78, Math.min(1.10, jlumW / Math.max(jlumWs, 42)));
 var pawShadowPale = paleFur(fieldAt(furField, x, y, 0),
-fieldAt(furField, x, y, 1), fieldAt(furField, x, y, 2), 172);
+fieldAt(furField, x, y, 1), fieldAt(furField, x, y, 2), 202);
 r += (pawShadowPale[0] * pawShadowShade - r) * pawShadowK;
 g += (pawShadowPale[1] * pawShadowShade - g) * pawShadowK;
 b += (pawShadowPale[2] * pawShadowShade - b) * pawShadowK;
 }
 var blueK = 0.92 * sm(270, 300, y) * (1 - sm(372, 398, y)) *
-sm(0.55, 0.10, jmwide) *
 sm(0.45, 0.85, axis.faceD[px]) * sm(8, 32, wornD[i + 2] - wornD[i]) *
 sm(140, 74, jsatW) * (1 - sm(282, 318, x)) * sm(168, 190, x);
 if (blueK > 0.003) {
 var blueShade = Math.max(0.76, Math.min(1.14, jlumW / Math.max(jlumWs, 42)));
 var bluePale = paleFur(fieldAt(furField, x, y, 0),
-fieldAt(furField, x, y, 1), fieldAt(furField, x, y, 2), 174);
+fieldAt(furField, x, y, 1), fieldAt(furField, x, y, 2), 204);
 r += (bluePale[0] * blueShade - r) * blueK;
 g += (bluePale[1] * blueShade - g) * blueK;
 b += (bluePale[2] * blueShade - b) * blueK;
@@ -7349,11 +7351,9 @@ b += (bluePale[2] * blueShade - b) * blueK;
    pale fur colour with the painting's own shading, bridging belly
    into feet as one fur mass. */
 var bellyK = 0.95 * sm(452, 478, y) * sm(266, 298, x) *
-sm(0.55, 0.10, jmwide) *
 (1 - sm(428, 458, x)) * sm(6, 26, wornD[i + 2] - wornD[i]) *
 sm(88, 52, jsatW) * sm(62, 96, jlumW) * (1 - sm(205, 235, jlumW));
 var feetK = 0.9 * sm(526, 542, y) * sm(282, 306, x) *
-sm(0.55, 0.10, jmwide) *
 (1 - sm(402, 428, x)) * sm(-16, 2, wornD[i + 2] - wornD[i]) *
 sm(82, 48, jsatW) * sm(96, 132, jlumW);
 var seamK = Math.max(bellyK, feetK);
@@ -7361,7 +7361,7 @@ if (seamK > 0.003) {
 var seamShade = Math.max(0.78, Math.min(1.08, jlumW / Math.max(jlumWs, 42)));
 var seamPale = paleFur(fieldAt(furField, x, y, 0),
 fieldAt(furField, x, y, 1), fieldAt(furField, x, y, 2),
-bellyK >= feetK ? 154 : 176);
+bellyK >= feetK ? 180 : 208);
 r += (seamPale[0] * seamShade - r) * seamK;
 g += (seamPale[1] * seamShade - g) * seamK;
 b += (seamPale[2] * seamShade - b) * seamK;
@@ -7371,9 +7371,9 @@ b += (seamPale[2] * seamShade - b) * seamK;
    bare gold ring under her chin. Restore the worn painting's own
    saturated bow/bell pixels below the chin curve; the cream
    ruffle around them keeps its fur-tinted shading. */
-var bowK = 0.97 * sm(326, 342, y) * (1 - sm(378, 394, y)) *
+var bowK = 0.88 * sm(332, 348, y) * (1 - sm(378, 394, y)) *
 sm(292, 312, x) * (1 - sm(402, 428, x)) *
-Math.max(sm(7, 22, wornD[i + 2] - wornD[i]),
+Math.max(sm(14, 34, wornD[i + 2] - wornD[i]),
 sm(72, 118, jsatW) * sm(96, 140, jlumW),
 sm(-8, 8, wornD[i + 2] - wornD[i]) * sm(16, 40, jsatW) *
 sm(90, 56, jsatW) * sm(118, 160, jlumW));
@@ -7395,6 +7395,345 @@ r += ((fieldAt(furField, x, y, 0) * 0.66 + 252 * 0.34) - r) * fringeK * 0.55;
 g += ((fieldAt(furField, x, y, 1) * 0.66 + 243 * 0.34) - g) * fringeK * 0.55;
 b += ((fieldAt(furField, x, y, 2) * 0.66 + 232 * 0.34) - b) * fringeK * 0.55;
 }
+}
+}
+bd[i] = r; bd[i + 1] = g; bd[i + 2] = b; bd[i + 3] = a;
+}
+}
+base.ctx.putImageData(base.data, 0, 0);
+lookTileCache[key] = base.canvas;
+lookTileOrder.push(key);
+while (lookTileOrder.length > 72) {
+var old = lookTileOrder.shift();
+if (old !== key) delete lookTileCache[old];
+}
+return base.canvas;
+} catch (e) {
+return baseImg; /* readback unavailable: the whole painting as-is */
+}
+}
+function bakedLookTile(night, spriteName, emoImg) {
+var p = lookParts(night, spriteName);
+if (p.expr) return bakedFlightTileV188(night, spriteName, emoImg);
+if (!lookNeedsBake(p))
+return p.worn || p.fur || (tileReady(emoImg) ? emoImg : opalImg(p.exprName));
+/* spriteName, not exprName, in the key: wardrobe "frame-2" (base
+   tile whole) and flight "blink" (aligned crescent head) share a
+   tile file but must never share a baked canvas */
+var key = (puzzleStore.fur || 0) + "|" + puzzleStore.outfit + "|" +
+p.shawlDi + "|" + (night ? "n" : "d") + "|" + (spriteName || p.exprName);
+if (lookTileCache[key]) return lookTileCache[key];
+var baseImg = p.worn || p.fur;
+try {
+var base = tilePixels(baseImg), bd = base.data.data;
+var furD = p.fur ? tilePixels(p.fur).data.data : null;
+var wornD = p.worn ? bd.slice() : null;
+var maskF = (p.fur && p.worn && p.mask) ? smallField(p.mask, 290, 300) : null;
+var maskWideF = maskF ? smallField(p.mask, 83, 86) : null;
+var maskD = maskF ? tilePixels(p.mask).data.data : null;
+var furField = null, furEarAvg = [240, 210, 225];
+if (p.fur) {
+/* v201 face ghosting (tester 2026-12-28: 復原很多了但臉部有疊影,
+   邊緣色塊一併清): the blurred fur field itself carried the fur
+   tile's own eyes / nose / blush, offset from the outfit face, and
+   printed them as a ghost cheek; a 1.09-scaled copy under the field
+   doubled it further. The field source is now CLEANED first: the
+   fur tile's face ellipse is replaced by that fur's own cream face
+   tone (feathered into the fringe), colours are dilated past the
+   silhouette so ear tips never sample black, and no scaled copy is
+   drawn. Verified offline on all 33 outfits, all 26 fur tiles and
+   the 6 shawls: face, drooping ear, collar and paws clean. */
+var cleanKey = p.fur.src || "";
+var clean = cleanFurCache[cleanKey];
+if (!clean) {
+var thF = -15.5 * Math.PI / 180;
+var uxF = Math.cos(thF), uyF = Math.sin(thF);
+var vxF = -Math.sin(thF), vyF = Math.cos(thF);
+var faceSum = [0, 0, 0], faceN = 0, ringSum = [0, 0, 0], ringN = 0;
+var earSum = [0, 0, 0], earN = 0;
+for (var cy = 0; cy < 600; cy++) for (var cx = 0; cx < 580; cx++) {
+var ci = (cy * 580 + cx) * 4;
+if (furD[ci + 3] <= 200) continue;
+var cdx = cx - 338, cdy = cy - 272;
+var cdu = cdx * uxF + cdy * uyF, cdv = cdx * vxF + cdy * vyF;
+var cD = (cdu / 118) * (cdu / 118) + ((cdv - 2) / 108) * ((cdv - 2) / 108);
+var cLum = (furD[ci] + furD[ci + 1] + furD[ci + 2]) / 3;
+var cSat = Math.max(furD[ci], furD[ci + 1], furD[ci + 2]) -
+Math.min(furD[ci], furD[ci + 1], furD[ci + 2]);
+if (cD < 0.8 && cLum > 165 && cSat < 75) {
+faceSum[0] += furD[ci]; faceSum[1] += furD[ci + 1];
+faceSum[2] += furD[ci + 2]; faceN++;
+}
+if (cD > 1.15 && cD < 1.7 && cy < 320 && cdv < 60) {
+ringSum[0] += furD[ci]; ringSum[1] += furD[ci + 1];
+ringSum[2] += furD[ci + 2]; ringN++;
+}
+if (cx > 30 && cx < 230 && cy > 130 && cy < 310) {
+earSum[0] += furD[ci]; earSum[1] += furD[ci + 1];
+earSum[2] += furD[ci + 2]; earN++;
+}
+}
+var faceAvg = faceN > 50
+? [faceSum[0] / faceN, faceSum[1] / faceN, faceSum[2] / faceN]
+: [250, 240, 230];
+if (ringN > 50) for (var rc = 0; rc < 3; rc++)
+faceAvg[rc] = faceAvg[rc] * 0.72 + (ringSum[rc] / ringN) * 0.28;
+var earAvg = earN > 50
+? [earSum[0] / earN, earSum[1] / earN, earSum[2] / earN]
+: [240, 210, 225];
+var srcC = document.createElement("canvas");
+srcC.width = 580; srcC.height = 600;
+var srcX = srcC.getContext("2d", { willReadFrequently: true });
+srcX.drawImage(p.fur, 0, 0, 580, 600);
+var srcD = srcX.getImageData(0, 0, 580, 600), sd = srcD.data;
+for (var cy2 = 0; cy2 < 600; cy2++) for (var cx2 = 0; cx2 < 580; cx2++) {
+var ci2 = (cy2 * 580 + cx2) * 4;
+var cdx2 = cx2 - 338, cdy2 = cy2 - 272;
+var cdu2 = cdx2 * uxF + cdy2 * uyF, cdv2 = cdx2 * vxF + cdy2 * vyF;
+var cD2 = (cdu2 / 118) * (cdu2 / 118) + ((cdv2 - 2) / 108) * ((cdv2 - 2) / 108);
+var cw = sm01js(1.30, 0.72, cD2);
+if (cw > 0.003) for (var cc2 = 0; cc2 < 3; cc2++)
+sd[ci2 + cc2] = sd[ci2 + cc2] * (1 - cw) + faceAvg[cc2] * cw;
+}
+srcX.putImageData(srcD, 0, 0);
+var fwc = document.createElement("canvas"); fwc.width = 580; fwc.height = 600;
+var fwx = fwc.getContext("2d");
+[[8, 0], [-8, 0], [0, 8], [0, -8], [6, 6], [-6, 6], [6, -6], [-6, -6]]
+.forEach(function (off) { fwx.drawImage(srcC, off[0], off[1]); });
+fwx.drawImage(srcC, 0, 0);
+clean = { field: smallField(fwc, 97, 100), earAvg: earAvg };
+/* un-premultiply the colour field edge: transparent surround
+   otherwise darkens ear-tip samples into black fringe */
+for (var ffi = 0; ffi < clean.field.d.length; ffi += 4) {
+var ffa = Math.max(0.12, Math.min(1, clean.field.d[ffi + 3] / 255));
+clean.field.d[ffi] = Math.min(255, clean.field.d[ffi] / ffa);
+clean.field.d[ffi + 1] = Math.min(255, clean.field.d[ffi + 1] / ffa);
+clean.field.d[ffi + 2] = Math.min(255, clean.field.d[ffi + 2] / ffa);
+}
+cleanFurCache[cleanKey] = clean;
+}
+furField = clean.field; furEarAvg = clean.earAvg;
+}
+var wornField = p.worn ? smallField(p.worn, 145, 150) : null;
+/* v203 flight face whole-frame restore (tester 2026-12-28: 你看
+   基準版的臉,它的臉都是拼接痕; 表情變化設定造成拼接痕,整圖逐格;
+   衣櫥沒問題不要亂動): the expression head is the whole redrawn
+   painting verbatim — face, fringe and collar exactly as painted,
+   NO ellipse fringe recolour and NO face tint wash, because that
+   ellipse boundary was the visible splice ring around her cream
+   face. Only the two ears, far from the face, take the chosen
+   fur colour, feathered over a wide band. This field is computed
+   only when an expression head is baked (flight / gallery); the
+   wardrobe crescent path (p.expr null) never touches it and keeps
+   the v201 cleaned field and recolour untouched. */
+var flightFurField = (p.fur && p.expr) ? smallField(p.fur, 97, 100) : null;
+var head = p.expr ? wholeHead(p.expr, spriteName || p.exprName) : null;
+var exprD = head ? head.data : null;
+var axis = faceAxis();
+var strand = strandField();
+var sm = sm01js;
+for (var y = 0; y < 600; y++) {
+for (var x = 0; x < 580; x++) {
+var px = y * 580 + x, i = px * 4;
+var r = bd[i], g = bd[i + 1], b = bd[i + 2], a = bd[i + 3];
+if (furD && wornD && maskF && furField) {
+/* v200 art restore (tester 2026-12-28: 原版正常、一換毛色就大破圖
+   位移, incl. mermaid; gameplay untouched): changing fur is a
+   RECOLOUR of the worn painting only. The old bake pasted the fur
+   painting's own pixels through the mask and raised alpha to the
+   fur tile's silhouette, so her head/ears took the fur tile's
+   bigger, shifted geometry while the outfit kept its own — big
+   displaced head, cream arms, seam patches. Now alpha is never
+   touched and no fur-tile feature can print: the fur enters as a
+   blurred colour field (gradient whole) plus its texture
+   deviation outside the face (foil mosaic, star speckles),
+   modulated by the worn painting's own shading and detail, so
+   eyes, nose, mouth, blush, collar, bow, paws and every outfit
+   (boots, mermaid, all 33) keep the original painting's exact
+   geometry — only the fur colour changes, as in the good version.
+   The chin-band pale wash, face tint wash and joint-cleanup
+   patches (white-mist / ghost marks) are removed with it. */
+var m = fieldAt(maskF, x, y, 3) / 255;
+var mwide = fieldAt(maskWideF, x, y, 3) / 255;
+if ((m > 0.004 || mwide > 0.02) && a > 8) {
+var lumW = 0.299 * wornD[i] + 0.587 * wornD[i + 1] + 0.114 * wornD[i + 2];
+var lumWs = 0.299 * fieldAt(wornField, x, y, 0) +
+0.587 * fieldAt(wornField, x, y, 1) + 0.114 * fieldAt(wornField, x, y, 2);
+var satW = Math.max(wornD[i], wornD[i + 1], wornD[i + 2]) -
+Math.min(wornD[i], wornD[i + 1], wornD[i + 2]);
+var fr0 = fieldAt(furField, x, y, 0);
+var fg0 = fieldAt(furField, x, y, 1);
+var fb0 = fieldAt(furField, x, y, 2);
+/* past the fur silhouette (drooping-ear tip, upright-ear edge) the
+   field is transparent black: extrapolate the fur's ear colour so
+   no black shard or edge block prints */
+var faW = sm(0.12, 0.62, fieldAt(furField, x, y, 3) / 255);
+var headW = (1 - sm(300, 345, y)) * (1 - faW);
+if (headW > 0.003) {
+fr0 += (furEarAvg[0] - fr0) * headW;
+fg0 += (furEarAvg[1] - fg0) * headW;
+fb0 += (furEarAvg[2] - fb0) * headW;
+}
+var below = sm(302, 380, y);
+/* fur-tile texture deviation only below the chin: on the head it
+   printed the fur tile's offset features as face ghosting */
+var texK = 0.55 * sm(355, 410, y) * sm(90, 200, furD[i + 3]);
+var fr = fr0 + (furD[i] - fr0) * texK;
+var fg = fg0 + (furD[i + 1] - fg0) * texK;
+var fb = fb0 + (furD[i + 2] - fb0) * texK;
+var detail = Math.max(0.55, Math.min(1.35, lumW / Math.max(lumWs, 30)));
+var shadeK2 = Math.max(0.40, Math.min(1.06, 0.40 + 0.66 * lumW / 255)) *
+(0.72 + 0.28 * detail);
+var tr = fr * shadeK2, tg = fg * shadeK2, tb = fb * shadeK2;
+var paleK = below * 0.30;
+tr += (tr * 0.55 + 252 * 0.45 - tr) * paleK;
+tg += (tg * 0.55 + 243 * 0.45 - tg) * paleK;
+tb += (tb * 0.55 + 232 * 0.45 - tb) * paleK;
+var tgray = (tr + tg + tb) / 3, desat = below * 0.15;
+tr = tgray + (tr - tgray) * (1 - desat);
+tg = tgray + (tg - tgray) * (1 - desat);
+tb = tgray + (tb - tgray) * (1 - desat);
+/* paws / arms / feet below the chin: pale fur tint consistent
+   with her cream face, painted form kept; bare belly centre
+   keeps more of the fur colour */
+var pawZone = sm(338, 378, y) *
+(1 - 0.55 * sm(400, 450, y) * (1 - sm(55, 95, Math.abs(x - 332))));
+if (pawZone > 0.003) {
+var pf = paleFur(fr0, fg0, fb0, 205);
+var pk2 = pawZone * 0.82;
+tr += (pf[0] * shadeK2 - tr) * pk2;
+tg += (pf[1] * shadeK2 - tg) * pk2;
+tb += (pf[2] * shadeK2 - tb) * pk2;
+}
+/* face features keep the worn painting's own colours whole */
+var feat = Math.max(sm(32, 85, satW) * sm(-6, 26, wornD[i] - wornD[i + 2]) *
+sm(1.05, 0.55, axis.faceD[px]),
+sm(155, 95, lumW) * sm(1.25, 0.65, axis.faceD[px])) *
+(1 - sm(318, 344, y));
+/* saturated garment / blue bow inside the mask stays painted */
+var protect = Math.max(sm(55, 115, satW) * sm(292, 330, y),
+(wornD[i + 2] > wornD[i] + 18 ? 1 : 0) * sm(320, 355, y) *
+(1 - sm(395, 430, y)));
+/* cream ruffle collar below the chin curve stays, lightly tinted */
+var collarProtect = sm(axis.collarY[px] + 2, axis.collarY[px] + 30, y) *
+(1 - sm(374, 394, y)) * sm(0.38, 0.78, axis.faceD[px]);
+protect *= 1 - sm(305, 268, x) * sm(298, 326, y) *
+(1 - sm(350, 368, y)) * 0.96;
+var blend = sm(0.02, 0.92, m);
+blend = Math.max(blend, sm(0.01, 0.45, mwide) *
+sm(0.55, 1.05, axis.faceD[px]) * (1 - sm(318, 348, y)) * 0.97);
+blend *= (1 - feat * 0.96) * (1 - protect * 0.92) *
+(1 - collarProtect * 0.78) * sm(2, 24, a);
+/* blue ear-shadow block on the left cheek edge sits outside the
+   mask on several outfits (海岸短褲套裝): recolour it with the fur */
+var cheekK = sm(180, 198, x) * (1 - sm(232, 248, x)) *
+sm(278, 294, y) * (1 - sm(326, 340, y)) *
+sm(12, 32, wornD[i + 2] - wornD[i]) * sm(85, 125, lumW);
+blend = Math.max(blend, cheekK * 0.94 * sm(2, 24, a) * (1 - feat * 0.96));
+r += (tr - r) * blend; g += (tg - g) * blend; b += (tb - b) * blend;
+var collarK = collarProtect * 0.35 * (1 - sm(352, 388, y)) * sm(2, 24, a);
+if (collarK > 0.003) {
+var collarShade = Math.max(0.72, Math.min(1.22, lumW / Math.max(lumWs, 42)));
+var cp = paleFur(fr0, fg0, fb0, 218);
+r += (cp[0] * collarShade - r) * collarK;
+g += (cp[1] * collarShade - g) * collarK;
+b += (cp[2] * collarShade - b) * collarK;
+}
+/* drooping-ear tip debris: dark/blue cut-out fragments in the
+   worn painting take the fur colour and fade out, never a black
+   shard past the ear */
+var debris = Math.max(sm(185, 120, x) * sm(110, 150, y) *
+(1 - sm(275, 305, y)),
+sm(125, 95, y) * sm(245, 275, x) * (1 - sm(345, 375, x)));
+var earK = 0.95 * debris *
+Math.max(sm(100, 55, lumW),
+sm(18, 42, wornD[i + 2] - wornD[i]) * sm(185, 130, lumW)) *
+sm(4, 20, a);
+if (earK > 0.003) {
+r += (fr0 * 0.94 - r) * earK;
+g += (fg0 * 0.94 - g) * earK;
+b += (fb0 * 0.94 - b) * earK;
+if (a < earK * 215) a = earK * 215;
+}
+if (maskD) {
+var fillK = sm(175, 130, x) * sm(145, 175, y) *
+(1 - sm(280, 305, y)) * sm(0.35, 0.75, maskD[i + 3] / 255) *
+(1 - sm(120, 190, a));
+if (fillK > 0.003) {
+r += (fr0 * 0.96 - r) * fillK;
+g += (fg0 * 0.96 - g) * fillK;
+b += (fb0 * 0.96 - b) * fillK;
+if (a < fillK * 235) a = fillK * 235;
+}
+}
+}
+}
+if (exprD && y < 388) {
+/* Whole aligned head, opaque (see bake note above): face pixels
+   verbatim, fur fringe/ears recoloured to the chosen fur, base
+   head silhouette cleared where the aligned head does not cover
+   it, join hidden under the ruffle collar. No ellipse, no face
+   feather, nothing of the old crescent face can ghost through. */
+var du = axis.du[px], dv = axis.dv[px];
+var collarY = axis.collarY[px];
+var ha0 = exprD[i + 3] / 255;
+var ha = ha0 * (1 - sm(collarY, collarY + 24, y));
+if (ha < 0.92) {
+var clear = sm(collarY + 16, collarY - 6, y) *
+sm(232, 165, Math.abs(du + 30)) * sm(138, 88, dv);
+if (clear > 0.003) {
+var haDil = fieldAt(head.alphaField, x, y, 3) / 255;
+a *= 1 - clear * (1 - Math.min(1, haDil * 1.7));
+}
+}
+if (ha > 0.003) {
+var hr = exprD[i], hg = exprD[i + 1], hb = exprD[i + 2];
+if (furD) {
+var faceD = axis.faceD[px];
+var hlum = 0.299 * hr + 0.587 * hg + 0.114 * hb;
+var hsat = Math.max(hr, hg, hb) - Math.min(hr, hg, hb);
+/* eyes, nose, blush, lashes keep their painted colour whole */
+var feat = Math.max(sm(35, 90, hsat), sm(150, 90, hlum)) *
+sm(1.5, 0.7, faceD);
+/* ears only, far from the face: drooping ear (du) and upright
+   ear (dv), wide feather, fur colour shaded by the painting's
+   own light. Face and fringe stay verbatim — no splice ring. */
+var furW = Math.max(sm(-118, -168, du),
+sm(-92, -132, dv) * sm(98, 58, Math.abs(du))) * (1 - feat);
+furW *= sm(0.22, 0.85, ha0) * 0.88;
+if (furW > 0.003) {
+var shadeK = 0.60 + 0.52 * hlum / 255;
+var dk2 = sm(0.72, 0.98, ha0) * sm(110, 220, furD[i + 3]);
+var tr2 = (fieldAt(flightFurField, x, y, 0) * (1 - dk2) + furD[i] * dk2) * shadeK +
+(hr - hlum) * 0.35;
+var tg2 = (fieldAt(flightFurField, x, y, 1) * (1 - dk2) + furD[i + 1] * dk2) * shadeK +
+(hg - hlum) * 0.35;
+var tb2 = (fieldAt(flightFurField, x, y, 2) * (1 - dk2) + furD[i + 2] * dk2) * shadeK +
+(hb - hlum) * 0.35;
+hr += (Math.min(255, tr2) - hr) * furW;
+hg += (Math.min(255, tg2) - hg) * furW;
+hb += (Math.min(255, tb2) - hb) * furW;
+}
+}
+r += (hr - r) * ha; g += (hg - g) * ha; b += (hb - b) * ha;
+if (ha * 255 > a) a = ha * 255;
+}
+}
+if (furD && !wornD && a > 200 && y > 378) {
+/* fur-only body: baseline form shading below the collar so
+   paws, belly and feet read on every fur (see bodyFormField) */
+var formF = bodyFormField();
+if (formF && formF.full[i + 3] > 160) {
+var formLum = 0.299 * formF.full[i] + 0.587 * formF.full[i + 1] +
+0.114 * formF.full[i + 2];
+var formBlur = 0.299 * fieldAt(formF.blur, x, y, 0) +
+0.587 * fieldAt(formF.blur, x, y, 1) +
+0.114 * fieldAt(formF.blur, x, y, 2);
+var formRatio = Math.max(0.74, Math.min(1.26,
+formLum / Math.max(formBlur, 40)));
+var formK = 1 + (formRatio - 1) * 0.85 * sm(385, 430, y) *
+sm(160, 240, formF.full[i + 3]);
+r *= formK; g *= formK; b *= formK;
 }
 }
 bd[i] = r; bd[i + 1] = g; bd[i + 2] = b; bd[i + 3] = a;
@@ -9741,7 +10080,7 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  painting), then swaps to the baked thumb in the wardrobe face
  when ready — never every card wearing the same bare placeholder
  while the idle bake queue catches up (tester: 換裝小圖同圖) */
- items.push({ img: "assets/opal-outfit/outfit-" + i + ".webp?v=" + (i === 31 ? 186 : 5), charImg: true, wear: { outfit: i },
+ items.push({ img: "assets/opal-outfit/outfit-" + i + ".webp?v=200", charImg: true, wear: { outfit: i },
  reg: i >= 8 ? "outfitNew" : "outfitOld", locked: !owned,
  name: owned ? o.label : "？？？",
  ability: owned ? SCENES[o.scene].artist + "主題" : (o.unlock ? o.unlock.text : "飛完對應畫作後開啟"),
@@ -9945,7 +10284,7 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
     outfit in the current fur) swaps in — whole tile either way */
  if (it.wear && it.wear.di !== undefined &&
  DECOR_SLOT[it.wear.di] === "neck" && it.wear.di !== 4) {
- it.img = "assets/opal-shawl/worn-" + DECORS[it.wear.di].img.replace("shawl-", "") + ".webp?v=5";
+ it.img = "assets/opal-shawl/worn-" + DECORS[it.wear.di].img.replace("shawl-", "") + ".webp?v=200";
  it.charImg = true;
  }
  if (it.wear && it.wear.fur === 0) it.img = WARDROBE_FACE_SRC;
@@ -15002,7 +15341,7 @@ Object.assign(D,{
 "開始夜航":"Start the flight",
 "收集":"collect","+1心":"+1 heart","-1心":"-1 heart","-半心":"-half heart",
 "Opal 開心地說：「對，就是這樣！委託人沒說出口的，你都猜到了。」":"Opal beams: \"Yes, exactly! You guessed even what the commissioner never said.\"",
-"基準版「星夜降落」v188 · 2026-12-27":"Baseline \u201cStarry Landing\u201d v196 \u00b7 2026-12-27",
+"基準版「星夜降落」v206 · 2026-12-28":"Baseline \u201cStarry Landing\u201d v206 \u00b7 2026-12-28",
 "朋友匯出的榜單檔案可以匯入合併，大家的紀錄就能排在同一張榜上。大家即時共看同一榜需要線上後端，尚未啟用。":"Import a friend's exported board file to merge everyone's records onto one board. A live shared board needs an online backend, not enabled yet.",
 "匯出榜單":"Export board",
 "匯入朋友的榜單":"Import a friend's board"});

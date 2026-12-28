@@ -6,7 +6,7 @@
 
 A cozy browser game: fly with Opal the bunny through 50 famous paintings by Van Gogh, Monet, Klimt, Mucha and Hokusai. Take commissions, gather clues, guess each painting's story, collect stars, solve puzzles, dress Opal up, and walk the gallery at night. A watercolor art game about famous paintings — no download, works on phone and desktop, in Chinese and English.
 
-- **基準版**：「星夜降落」基準 v188 ＋ v196 修復（2026-12-27）：長靴整圖重繪與逐毛色整圖、衣飾毛色破圖巡檢修復、每關結算停留選回首頁／下一關（不自動接下一關）、上方進度橫條與實際飛行對齊
+- **基準版**：「星夜降落」基準延伸版 v206（2026-12-28）
 - **形式**：純靜態網頁遊戲，手機與電腦都能玩，每幅秒數、生成節奏、計分兩邊一致；寬螢幕電腦版捲動速度已封頂（約 354px/s），障礙反應時間比手機更寬裕，不再因螢幕寬而飛太快
 - **語言**：中文／English 可切換，一次顯示一種
 
@@ -15,7 +15,7 @@ A cozy browser game: fly with Opal the bunny through 50 famous paintings by Van 
 每一幅畫是一關，流程串成同一個故事：
 
 1. **委託與線索** — 先接下委託，收集線索，拼湊你以為的故事；兩道謎題要自己推理，委託人不直接給答案。
-2. **飛行** — 按下開始才起飛。每幅約 42–76 秒，收集星星、金券與拼圖碎片，避開障礙（溫柔障礙扣半顆心，烏鴉／暴風雲扣一顆，星星與鈴鐺可補心）。快結束時會先跳出降落預告，飛完先顯示「通關！」，再進拼圖／畫廊與本關結算停留，由你選回首頁或下一關，不會自動接下一關；上方進度橫條與實際飛行進度一致。
+2. **飛行** — 按下開始才起飛。每幅約 42–76 秒，收集星星、金券與拼圖碎片，避開障礙（溫柔障礙扣半顆心，烏鴉／暴風雲扣一顆，星星與鈴鐺可補心）。快結束時會先跳出降落預告，飛完先顯示「通關！」結算，才進下一段，不會突然跳走。
 3. **拼圖** — 拖曳或點選放置碎片，拼完整幅畫。
 4. **畫廊** — 拼完解鎖畫廊介紹與名畫背後的故事；展覽牆記錄每一幅的完成狀態，點已完成的畫可重看解說。
 5. **換裝與收藏** — 飛行收集到的裝飾、名畫服裝、披肩斗篷與毛色都能在衣櫃穿戴，部分裝飾帶有飛行能力；賞畫時 Opal 會穿著你最高分那場的穿搭。
@@ -67,7 +67,7 @@ README.md       本說明
 
 ### 步驟 3：Commit（確認提交）
 
-上傳區下方填一句說明（例如 `星夜降落 v188 基準版`），按 **Commit changes**。
+上傳區下方填一句說明（例如 `畫廊夜航 Opal v206`），按 **Commit changes**。
 **意義**：上傳只是暫存，Commit 才算正式把這批檔案寫進 repo 的版本紀錄；之後每次更新也都靠 Commit 留下可回溯的版本。
 
 ### 步驟 4：啟用 GitHub Pages
