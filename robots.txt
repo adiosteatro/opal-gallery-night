@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://adiosteatro.github.io/opal-gallery-night/sitemap.xml
