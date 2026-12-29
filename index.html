@@ -2762,7 +2762,7 @@ body.flight-end-on #langBtn { display:none !important; }
  </div>
  <p class="controls-note">按住上升 · 拖曳轉向 · 雙擊衝刺<br>溫柔障礙扣半心，烏鴉與暴風雲扣一心</p>
  <button class="text-link-btn" id="restartLink" hidden>從第一幅重飛</button>
- <p class="baseline-line">基準版「星夜降落」v206 · 2026-12-28</p>
+ <p class="baseline-line">基準版「星夜降落」v211 · 2026-12-30</p>
  </section>
 
  <section class="overlay" id="pausePanel" hidden>
@@ -2921,7 +2921,7 @@ body.flight-end-on #langBtn { display:none !important; }
  <div class="corridor-actions">
  <button class="big-btn" id="seqBtn" style="font-size:16px;padding:13px 26px">▶ 依順序繼續</button>
  <button class="ghost-btn" id="randomBtn2" style="margin-top:0;min-height:52px"> 隨機一幅</button>
- <label class="only-new" for="onlyNewChk"><input type="checkbox" id="onlyNewChk" checked><span>只選沒飛過的</span><small>取消勾選可重玩已飛過的</small></label>
+ <label class="only-new" for="onlyNewChk"><input type="checkbox" id="onlyNewChk" checked aria-label="只選沒飛過的"><span>只選沒飛過的</span><small>取消勾選可重玩已飛過的</small></label>
  <p class="corridor-status" id="corridorStatus"></p>
  <button class="ghost-btn" id="boardBtn" style="margin-top:0;min-height:52px"> 本機榜單</button>
  </div>
@@ -3075,7 +3075,7 @@ body.flight-end-on #langBtn { display:none !important; }
  spacing in seconds on 390px and 1440px alike; the paceScale cap
  above only slows the on-screen pixel speed on wide stages, which
  lengthens obstacle warning time there instead of shortening it. */
- var BASELINE = { name: "星夜降落", version: "v206", date: "2026-12-28" };
+ var BASELINE = { name: "星夜降落", version: "v211", date: "2026-12-30" };
  window.__opalBaseline = BASELINE;
  function flightPace() { return 1; }
  function sizeScale() { return viewScale() / 0.848; }
@@ -4146,15 +4146,62 @@ function noteFlightInput() { lastFlightInputAt = tGlobal; }
  return base;
  }
  function maxLives() { return hasDecor(27) ? 4 : 3; }
+ /* tester patrol v209: guard charges are per painting. Changing
+    accessories in the pause wardrobe used to leave spent/unequipped
+    charges untouched until the next painting (unequipped hat still
+    blocked crows), and a naive refresh on every wardrobe tap would
+    refill them. Track charges spent this painting; wardrobe sync
+    recomputes max-minus-spent, boundary refresh resets spent. */
+ var guardUsed = { crow: 0, umbrella: 0, parasol: 0 };
+ var shieldDecorGranted = false;
+ /* tester patrol v210: the shield was one bare boolean, so unequipping
+    the shield accessory in the pause wardrobe left its shield up
+    (the guard charges beside it already revoked on unequip), and a
+    bell/phase shield could not be told apart from the accessory's.
+    Track the two sources; `shield` stays the derived any-shield flag
+    every reader already uses. Consuming spends the accessory shield
+    first, so an earned bell shield survives unequipping. */
+ var shieldOther = false, shieldDecorActive = false;
+ function syncShieldState() { shield = shieldOther || shieldDecorActive; }
+ function hasShieldDecor() {
+ return hasDecor(4) || hasDecor(33) || hasDecor(64) || hasSynergy(27, 32);
+ }
+ function guardMax() {
+ return { crow: hasDecor(0) ? (hasSynergy(0, 1) ? 2 : 1) : 0,
+ umbrella: hasDecor(17) ? (hasSynergy(16, 17) ? 2 : 1) : 0,
+ parasol: (hasDecor(12) ? 1 : 0) + (hasDecor(59) ? 1 : 0) + (hasDecor(68) ? 1 : 0) };
+ }
+ function syncWardrobeGuards() {
+ var mx = guardMax();
+ crowGuard = Math.max(0, mx.crow - guardUsed.crow);
+ umbrellaGuard = Math.max(0, mx.umbrella - guardUsed.umbrella);
+ parasolGuard = Math.max(0, mx.parasol - guardUsed.parasol);
+ if (hasShieldDecor()) {
+ if (!shieldDecorGranted) {
+ shieldDecorGranted = true; shieldDecorActive = true;
+ }
+ } else if (shieldDecorActive) {
+ /* unequipped before it was spent: the accessory shield goes with
+    it, and re-equipping grants the same unspent shield back. A spent
+    shield (granted, not active) stays spent across unequip/re-equip. */
+ shieldDecorActive = false; shieldDecorGranted = false;
+ }
+ syncShieldState();
+ if (typeof lives === "number" && lives > maxLives()) lives = maxLives();
+ refreshDecorPill();
+ }
  function refreshGuards() {
- crowGuard = hasDecor(0) ? (hasSynergy(0, 1) ? 2 : 1) : 0;
- umbrellaGuard = hasDecor(17) ? (hasSynergy(16, 17) ? 2 : 1) : 0;
- parasolGuard = (hasDecor(12) ? 1 : 0) + (hasDecor(59) ? 1 : 0) + (hasDecor(68) ? 1 : 0);
+ guardUsed = { crow: 0, umbrella: 0, parasol: 0 };
+ shieldDecorGranted = false;
+ var mx0 = guardMax();
+ crowGuard = mx0.crow; umbrellaGuard = mx0.umbrella; parasolGuard = mx0.parasol;
  /* tester repeat-play: the white-horse hairband says "first hit of
     each painting", but its flag only reset at run start, so on the
     main route it worked once in ten paintings */
  window.__godivaUsedRun = false;
- if (hasDecor(4) || hasDecor(33) || hasDecor(64) || hasSynergy(27, 32)) shield = true;
+ shieldDecorActive = hasShieldDecor();
+ shieldDecorGranted = shieldDecorActive;
+ syncShieldState();
  hiddenFragSpawned = [];
  refreshDecorPill();
  }
@@ -4240,21 +4287,31 @@ function ensurePanelVisible() {
  }
  var segs = Array.prototype.slice.call(document.querySelectorAll("#progressBar .seg i"));
  var segEls = Array.prototype.slice.call(document.querySelectorAll("#progressBar .seg"));
- /* The top bar is the flight itself: segment i fills exactly with
-    sceneFrac() of painting i, synced immediately at every boundary
-    (not only on the 10Hz HUD tick), and sceneIdx/dist do not advance
-    to the next painting until the player chooses it at settlement —
-    so bar, scene name, counters and background never disagree. */
+ /* tester patrol v209: the bar counted paintings, not distance.
+    prog was sceneIdx + sceneFrac(), so every painting filled exactly
+    one segment while route paintings run 42-76s (11830-24816 units):
+    the bar read half full at only 44.5% of the route distance, and
+    the short interlude filled its segment 1.8x faster than the finale
+    - the bar and the actual distance were out of sync. Appearance is
+    untouched (same ten equal segments); only the number changed:
+    prog now comes from the one authoritative dist / TOTAL, so filled
+    fraction == distance flown / total distance at every point, across
+    pause, checkpoint revive, dash/slow, phone/desktop and reload.
+    Single-painting mode already mapped its own fraction the same way.
+    sceneIdx/dist still advance only at the settlement choice. */
+ var lastBarKey = "";
  function syncProgressBar() {
  var prog = singleMode ? sceneFrac() * ROUTE_LEN
- : dist >= TOTAL ? ROUTE_LEN : sceneIdx + sceneFrac();
+ : clamp(dist, 0, TOTAL) / TOTAL * ROUTE_LEN;
+ var key = (singleMode ? "s" : "r") + Math.round(prog * 2000);
+ if (key === lastBarKey) return;
+ lastBarKey = key;
  segs.forEach(function (seg, i) {
  seg.style.transform = "scaleX(" + clamp(prog - i, 0, 1) + ")";
  });
  segEls.forEach(function (el, i) {
- el.classList.toggle("now", singleMode ? i === Math.min(ROUTE_LEN - 1, Math.floor(prog))
- : i === sceneIdx && dist < TOTAL);
- el.classList.toggle("done-seg", singleMode ? i < prog : i < sceneIdx || dist >= TOTAL);
+ el.classList.toggle("now", i === Math.min(ROUTE_LEN - 1, Math.floor(prog)) && prog < ROUTE_LEN);
+ el.classList.toggle("done-seg", i + 1 <= prog);
  });
  }
  var routeItems = Array.prototype.slice.call(document.querySelectorAll("#routeList li"));
@@ -9276,12 +9333,29 @@ ctx.restore();
  try { window.localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
  }
  var BOARD_KEY = "opal-starry-board-v1", ACH_KEY = "opal-starry-ach-v1";
+ /* tester patrol v209: an imported board file is untrusted input.
+    Scores were any finite number (negative, fractional, 1e308) and
+    date/scene were rendered as raw HTML, so a friend's file could
+    inject markup into the board and poison every later export.
+    One sanitiser for stored, imported and newly saved entries. */
+ function saneBoardEntry(r) {
+ if (!r || typeof r !== "object" || Array.isArray(r)) return null;
+ var score = Math.floor(Number(r.score));
+ if (!isFinite(score) || score < 0 || score > 99999999) return null;
+ var combo = Math.floor(Number(r.maxCombo));
+ return { name: String(r.name || "Opal 粉絲").slice(0, 12),
+ score: score, date: String(r.date || "").slice(0, 16),
+ scene: String(r.scene || "").slice(0, 48),
+ maxCombo: isFinite(combo) ? Math.min(99999, Math.max(0, combo)) : 0 };
+ }
+ function escBoardText(v) {
+ return String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+ .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+ }
  function safeBoard() {
  var b = loadJSON(BOARD_KEY, []);
  if (!Array.isArray(b)) return [];
- return b.filter(function (r) { return r && typeof r === "object" && isFinite(Number(r.score)); })
- .map(function (r) { return { name: String(r.name || "Opal 粉絲"), score: Number(r.score),
- date: String(r.date || ""), scene: String(r.scene || ""), maxCombo: Number(r.maxCombo) || 0 }; })
+ return b.map(saneBoardEntry).filter(Boolean)
  .sort(function (a, b2) { return b2.score - a.score; }).slice(0, 10);
  }
  function checkAchievements() {
@@ -9315,8 +9389,9 @@ ctx.restore();
  list.innerHTML = board.map(function (r, i) {
  var medal = String(i + 1);
  return '<li><span class="rank">' + medal + '</span><span class="who">' +
- String(r.name).replace(/[<>&"]/g, "") +
- '<span class="meta">' + r.date + "・到達 " + r.scene + "・最高連擊 " + r.maxCombo + '</span></span>' +
+ escBoardText(r.name) +
+ '<span class="meta">' + escBoardText(r.date) + "・到達 " + escBoardText(r.scene) +
+ "・最高連擊 " + r.maxCombo + '</span></span>' +
  '<span class="pts">' + r.score + "</span></li>";
  }).join("");
  }
@@ -9410,6 +9485,15 @@ puzzleStore.flown = Array.isArray(puzzleStore.flown)
  if (puzzleStore.outfit >= 0 || seenShawl) return false;
  seenShawl = true; return true;
  });
+ /* tester patrol v210: an old save could wear two pieces in the same
+    body slot (two hats stacking abilities the wardrobe itself would
+    swap). Keep the first of each slot, synergy pairs excepted - the
+    same rule the gallery snapshot already applied. */
+ puzzleStore.equippedDecors = puzzleStore.equippedDecors.filter(function (di, pos, arr) {
+ return !arr.slice(0, pos).some(function (kept) {
+ return DECOR_SLOT[kept] === DECOR_SLOT[di] && !synergyPartner(kept, di);
+ });
+ });
  puzzleStore.equippedDecor = puzzleStore.equippedDecors.length
  ? puzzleStore.equippedDecors[0] : -1;
  })();
@@ -9431,6 +9515,17 @@ puzzleStore.flown = Array.isArray(puzzleStore.flown)
  puzzleStore.guideSeen = !!puzzleStore.guideSeen;
  puzzleStore.palette = !!puzzleStore.palette;
  puzzleStore.candle = !!puzzleStore.candle;
+ /* tester patrol v211: one paw, one held thing. An old save could
+    carry palette + candle together, or either one beside a hand
+    accessory — the wardrobe then showed two pieces "in her paws"
+    at once. Keep the hand accessory if worn, else the palette
+    (the same priority currentLook already rendered with). */
+ if (puzzleStore.equippedDecors.some(function (di) {
+ return DECOR_SLOT[di] === "hand"; })) {
+ puzzleStore.palette = false; puzzleStore.candle = false;
+ } else if (puzzleStore.palette && puzzleStore.candle) {
+ puzzleStore.candle = false;
+ }
  /* Per-painting outfit snapshot: the fur / outfit / accessories /
  held item Opal was wearing when that level was completed, so the
  exhibition-wall viewing shows that exact配搭, not today's. */
@@ -9604,6 +9699,17 @@ puzzleStore.flown = Array.isArray(puzzleStore.flown)
  return DECOR_SLOT[di] === "neck" && di !== 4;
  });
  if (hasShawl) look.outfit = -1;
+ /* tester patrol v211: an old gallery snapshot could record a held
+    palette / candle beside a hand accessory, and the viewing scene
+    stacked both in her paws (the caption listed both too). One paw,
+    one held thing — the hand accessory wins, as in currentLook. */
+ if ((look.decors || []).some(function (di) {
+ return DECOR_SLOT[di] === "hand"; })) {
+ look.hold = "none"; look.palette = false; look.candle = false;
+ } else {
+ look.palette = look.hold === "palette";
+ look.candle = look.hold === "candle";
+ }
  return look;
 }
 function lookForGallery(idx) {
@@ -9611,15 +9717,21 @@ function lookForGallery(idx) {
  var snap = puzzleStore.lookSnap[idx];
  if (snap && typeof snap.fur === "number") {
  return { look: normalizeLook({
- fur: Math.min(Math.max(snap.fur, 0), FURS.length - 1),
- outfit: snap.outfit >= 0 && snap.outfit < OUTFITS.length ? snap.outfit : -1,
+ fur: saneInt(snap.fur, 0, FURS.length - 1, 0),
+ outfit: saneInt(snap.outfit, -1, OUTFITS.length - 1, -1),
  decors: (function () {
- var seen = {}, zones = {}, out = [];
+ var seen = {}, out = [];
  (Array.isArray(snap.decors) ? snap.decors : []).forEach(function (di) {
- if (di < 0 || di >= DECORS.length || seen[di]) return;
- var sl = DECOR_SLOT[di];
- if (zones[sl]) return;
- seen[di] = 1; zones[sl] = 1; out.push(di);
+ /* tester patrol v209: a fractional/string decor id in an old
+    snapshot reached DECORS[di].label and crashed the gallery */
+ if (di !== Math.floor(Number(di)) || di < 0 || di >= DECORS.length || seen[di]) return;
+ di = Number(di);
+ /* same slot normally holds one piece, but a synergy pair worn
+    together must survive into the gallery snapshot whole */
+ if (out.some(function (kept) {
+ return DECOR_SLOT[kept] === DECOR_SLOT[di] &&
+ !synergyPartner(kept, di); })) return;
+ seen[di] = 1; out.push(di);
  });
  return out.slice(0, 2);
  })(),
@@ -9697,6 +9809,15 @@ function lookForGallery(idx) {
  curPhase: curPhase,
  phaseAnnounced: (phaseAnnounced[sceneIdx] || [true, false, false]).slice(),
  guideSpawned: !!(threadFor(sceneIdx) && thread.guideSpawned),
+ /* tester patrol v210: guard charges, shield sources, the one-hit
+    courage flag and dash/Lumi cooldowns were not in the snapshot, so
+    reloading mid-flight refilled every spent guard and cooldown.
+    They ride along now and resume exactly as spent. */
+ guardUsed: Object.assign({}, guardUsed),
+ shieldOther: !!shieldOther, shieldDecorActive: !!shieldDecorActive,
+ shieldDecorGranted: !!shieldDecorGranted,
+ godivaUsed: !!window.__godivaUsedRun,
+ dashCD: dashCD, lumiCD: lumiCD,
  hiddenFragSpawned: hiddenFragSpawned.slice(),
  band: threadFor(sceneIdx) ? thread.band : -1,
  cluePiece: threadFor(sceneIdx) ? thread.cluePiece : 4,
@@ -9834,25 +9955,32 @@ pending.push(shawlWornImg(di)); pending.push(shawlMaskImg(di));
     ability accessories, and the outfit gets its own line. A shawl
     already counts inside eq and replaces the outfit. */
  var outfitOn = puzzleStore.outfit >= 0 && wornShawlDi() < 0;
- var wornCount = eq.length + (outfitOn ? 1 : 0);
+ var handBusy = eq.some(function (di) { return DECOR_SLOT[di] === "hand"; });
+ var holdName = handBusy ? "" : puzzleStore.palette ? "調色盤與畫筆"
+ : puzzleStore.candle ? "燭光小蠟燭" : "";
+ var wornCount = eq.length + (outfitOn ? 1 : 0) + (holdName ? 1 : 0);
+ var noticeHtml = wardrobeNotice
+ ? '<div class="da-line"><b>' + wardrobeNotice + '</b></div>' : "";
  if (!wornCount) {
- box.innerHTML = '<div class="da-title">還沒穿戴裝飾</div>' +
+ box.innerHTML = '<div class="da-title">還沒穿戴裝飾</div>' + noticeHtml +
  '<div class="da-line">點下方裝飾穿上。<b>最多兩件，能力疊加</b>；同部位互換，披肩與換裝不疊穿。</div>';
  return;
  }
- var SLOT_NAMES = { head: "頭飾（取代星星髮夾）", ear: "垂耳耳飾", neck: "頸肩圍裹",
- chest: "胸前別針", hand: "爪中手持" };
  var html = '<div class="da-title">穿戴中 ' + wornCount + ' 件・裝飾能力 ' +
- eq.length + ' / 2</div>' +
+ eq.length + ' / 2</div>' + noticeHtml +
  (outfitOn ? '<div class="da-line"><b>' + OUTFITS[puzzleStore.outfit].label +
  '・換裝</b>：穿著中。</div>' : "") + eq.map(function (di) {
  var d = DECORS[di];
  return '<div class="da-line"><b>' + d.label + '・' + d.ability + '</b>：' + d.desc + '</div>';
- }).join("");
+ }).join("") +
+ (holdName ? '<div class="da-line"><b>' + holdName +
+ '・爪中手持</b>：拿著中。</div>' : "");
  activeSynergies().forEach(function (sy) {
  html += '<div class="da-syn">組合技 ' + sy.name + '：' + sy.desc + '</div>';
  });
  if (eq.length === 1) html += '<div class="da-line">再穿一件，能力疊加。</div>';
+ if (eq.length >= 2 && !wardrobeNotice)
+ html += '<div class="da-line">裝飾能力已滿 2 / 2：再點新裝飾不會清掉原本兩件，先卸下一件再換。</div>';
  if (!eq.length) html += '<div class="da-line">點下方裝飾穿上。<b>最多兩件，能力疊加</b>；同部位互換，披肩與換裝不疊穿。</div>';
  box.innerHTML = html;
  }
@@ -9868,6 +9996,10 @@ pending.push(shawlWornImg(di)); pending.push(shawlMaskImg(di));
  { id: "fur", label: "毛色" }
  ];
  var wardrobeBook = { cat: "head", page: 0, dir: 1, animate: false };
+ /* Why a tap did not simply add a piece (ability cap reached, or an
+    established same-slot / capelet / one-hand swap) is said out loud
+    in the ability box — a worn piece must never just vanish. */
+ var wardrobeNotice = "";
  var WARDROBE_PER_PAGE = 4;
  function clearHandDecors() {
  puzzleStore.equippedDecors = equippedDecors().filter(function (di) {
@@ -10047,33 +10179,52 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  title: owned ? (d.theme || (SCENES[i].artist + "・" + SCENES[i].name)) + "：" + d.desc + " " + decorOrigin(i) : lockText,
  pick: function () {
  var list = equippedDecors(), at = list.indexOf(i);
+ wardrobeNotice = "";
  if (at >= 0) list.splice(at, 1);
  else {
- /* same body zone replaces, never stacks: head/ear, neck/chest
- and hand pieces each occupy their own place on her body */
- var zone = function (di) {
- var sl = DECOR_SLOT[di];
- return sl === "head" || sl === "ear" ? "head"
- : sl === "hand" ? "hand" : "body";
- };
- list = list.filter(function (di) { return zone(di) !== zone(i) || synergyPartner(di, i); });
- if (isShawlDecor(i)) {
- list = list.filter(function (di) { return !isShawlDecor(di); });
+ /* Only the exact same body slot swaps (a second hat replaces
+    the hat; a hat and an earring, or a brooch and a capelet,
+    are different places and wear together). A synergy partner
+    in the same slot also stays, nesting beside it. */
+ var kept = list.filter(function (di) {
+ return DECOR_SLOT[di] !== DECOR_SLOT[i] || synergyPartner(di, i);
+ });
+ var swapped = list.filter(function (di) { return kept.indexOf(di) < 0; });
+ if (kept.length >= 2) {
+ /* Ability cap: never silently evict the earliest piece (that
+    was the reported "先點的被消除"). Keep both worn pieces and
+    say what to do instead. */
+ wardrobeNotice = "裝飾能力已滿 2 / 2，先卸下一件再換「" +
+ DECORS[i].label + "」；原本穿戴的不會被清掉。";
+ renderDecorPreview(); refreshDecorRowSoon();
+ return;
+ }
+ list = kept;
+ if (swapped.length)
+ wardrobeNotice = "同部位已換下「" + DECORS[swapped[0]].label + "」。";
+ if (isShawlDecor(i) && puzzleStore.outfit >= 0) {
+ wardrobeNotice = "披肩與換裝不疊穿，已換下「" +
+ OUTFITS[puzzleStore.outfit].label + "」。";
  puzzleStore.outfit = -1; /* shawl replaces the outfit, never layers */
  }
- list.push(i); if (list.length > 2) list.shift();
- if (DECOR_SLOT[i] === "hand") { puzzleStore.palette = false; puzzleStore.candle = false; }
+ list.push(i);
+ if (DECOR_SLOT[i] === "hand" && (puzzleStore.palette || puzzleStore.candle)) {
+ wardrobeNotice = "爪中只能拿一件，已放下" +
+ (puzzleStore.palette ? "調色盤與畫筆" : "燭光小蠟燭") + "。";
+ puzzleStore.palette = false; puzzleStore.candle = false;
+ }
  }
  puzzleStore.equippedDecors = list;
  puzzleStore.equippedDecor = list.length ? list[0] : -1;
- savePuzzleStore(); renderDecorPreview(); refreshDecorRowSoon(); refreshDecorPill();
+ savePuzzleStore(); syncWardrobeGuards();
+ renderDecorPreview(); refreshDecorRowSoon(); refreshDecorPill();
  } };
  }
  if (wardrobeBook.cat === "outfit") {
  items.push({ img: WARDROBE_FACE_SRC, charImg: true, wear: { outfit: -1 }, name: "恢復原狀・荷葉領",
  ability: "不穿換裝・經典造型", state: puzzleStore.outfit < 0 ? "目前原狀" : "",
  equipped: puzzleStore.outfit < 0, disabled: false, title: "恢復原狀・不穿換裝",
- pick: function () { puzzleStore.outfit = -1; savePuzzleStore(); renderDecorPreview(); refreshDecorRowSoon(); } });
+ pick: function () { wardrobeNotice = ""; puzzleStore.outfit = -1; savePuzzleStore(); renderDecorPreview(); refreshDecorRowSoon(); } });
  OUTFITS.forEach(function (o, i) {
  var owned = outfitUnlocked(i);
  /* card shows THIS outfit from the first paint (its own worn
@@ -10088,14 +10239,20 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  equipped: puzzleStore.outfit === i, disabled: !owned,
  title: owned ? o.label : (o.unlock ? o.unlock.text : "飛完對應畫作後開啟"),
  pick: function () {
+ wardrobeNotice = "";
  puzzleStore.outfit = puzzleStore.outfit === i ? -1 : i;
  if (puzzleStore.outfit >= 0) {
+ var shawl = equippedDecors().filter(function (di) {
+ return isShawlDecor(di); })[0];
+ if (shawl !== undefined)
+ wardrobeNotice = "披肩與換裝不疊穿，已換下「" + DECORS[shawl].label + "」。";
  puzzleStore.equippedDecors = equippedDecors().filter(function (di) {
  return !isShawlDecor(di); });
  puzzleStore.equippedDecor = puzzleStore.equippedDecors.length
  ? puzzleStore.equippedDecors[0] : -1;
  }
- savePuzzleStore(); renderDecorPreview(); refreshDecorRowSoon();
+ savePuzzleStore(); syncWardrobeGuards();
+ renderDecorPreview(); refreshDecorRowSoon(); refreshDecorPill();
  } });
  });
  } else if (wardrobeBook.cat === "fur") {
@@ -10110,7 +10267,7 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  : i === 0 ? "不染毛色・經典原色" : f.single ? "異色漸層・星點閃爍" : "四季定案・日淺夜深星點",
  state: puzzleStore.fur === i ? (i === 0 ? "目前原狀" : "目前毛色") : owned ? "" : "未解鎖",
  equipped: puzzleStore.fur === i, disabled: !owned, title: f.label,
- pick: function () { puzzleStore.fur = i; savePuzzleStore(); renderDecorPreview(); refreshDecorRowSoon(); } });
+ pick: function () { wardrobeNotice = ""; puzzleStore.fur = i; savePuzzleStore(); renderDecorPreview(); refreshDecorRowSoon(); } });
  });
  } else {
  var slots = wardrobeBook.cat === "head" ? ["head", "ear"]
@@ -10129,14 +10286,15 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  state: bareHere ? "目前原狀" : "", equipped: bareHere,
  disabled: false, title: "恢復原狀・卸下這一類",
  pick: function () {
+ wardrobeNotice = "";
  puzzleStore.equippedDecors = equippedDecors().filter(function (di) {
  return slots.indexOf(DECOR_SLOT[di]) < 0; });
  puzzleStore.equippedDecor = puzzleStore.equippedDecors.length
  ? puzzleStore.equippedDecors[0] : -1;
  if (wardrobeBook.cat === "hand") {
  puzzleStore.palette = false; puzzleStore.candle = false; }
- savePuzzleStore(); renderDecorPreview(); refreshDecorRowSoon();
- refreshDecorPill();
+ savePuzzleStore(); syncWardrobeGuards();
+ renderDecorPreview(); refreshDecorRowSoon(); refreshDecorPill();
  } });
  DECORS.forEach(function (d, i) {
  if (slots.indexOf(DECOR_SLOT[i]) >= 0) items.push(decorItem(i));
@@ -10147,9 +10305,19 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  state: puzzleStore.palette ? "拿著中" : "",
  equipped: !!puzzleStore.palette, disabled: false, title: "調色盤與畫筆",
  pick: function () {
+ wardrobeNotice = "";
  puzzleStore.palette = !puzzleStore.palette;
- if (puzzleStore.palette) { puzzleStore.candle = false; clearHandDecors(); }
- savePuzzleStore(); renderDecorPreview(); refreshDecorRowSoon();
+ if (puzzleStore.palette) {
+ var handDi = equippedDecors().filter(function (di) {
+ return DECOR_SLOT[di] === "hand"; })[0];
+ if (handDi !== undefined)
+ wardrobeNotice = "爪中只能拿一件，已放下「" + DECORS[handDi].label + "」。";
+ else if (puzzleStore.candle)
+ wardrobeNotice = "爪中只能拿一件，已放下燭光小蠟燭。";
+ puzzleStore.candle = false; clearHandDecors();
+ }
+ savePuzzleStore(); syncWardrobeGuards();
+ renderDecorPreview(); refreshDecorRowSoon();
  } });
  items.push({ img: "assets/sprites-sm/candle.webp", charImg: false,
  name: "燭光小蠟燭",
@@ -10157,9 +10325,19 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  state: puzzleStore.candle ? "拿著中" : "",
  equipped: !!puzzleStore.candle, disabled: false, title: "燭光小蠟燭",
  pick: function () {
+ wardrobeNotice = "";
  puzzleStore.candle = !puzzleStore.candle;
- if (puzzleStore.candle) { puzzleStore.palette = false; clearHandDecors(); }
- savePuzzleStore(); renderDecorPreview(); refreshDecorRowSoon();
+ if (puzzleStore.candle) {
+ var handDi2 = equippedDecors().filter(function (di) {
+ return DECOR_SLOT[di] === "hand"; })[0];
+ if (handDi2 !== undefined)
+ wardrobeNotice = "爪中只能拿一件，已放下「" + DECORS[handDi2].label + "」。";
+ else if (puzzleStore.palette)
+ wardrobeNotice = "爪中只能拿一件，已放下調色盤與畫筆。";
+ puzzleStore.palette = false; clearHandDecors();
+ }
+ savePuzzleStore(); syncWardrobeGuards();
+ renderDecorPreview(); refreshDecorRowSoon();
  } });
  }
  }
@@ -10264,8 +10442,9 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  btn.addEventListener("pointerdown", function () { preloadAllWardrobe(); });
  btn.addEventListener("click", function () {
  if (wardrobeBook.cat === c.id) return;
+ wardrobeNotice = "";
  wardrobeBook.cat = c.id; wardrobeBook.page = 0; wardrobeBook.dir = 1;
- wardrobeBook.animate = true; renderDecorRow();
+ wardrobeBook.animate = true; renderDecorPreview(); renderDecorRow();
  });
  tabs.appendChild(btn);
  });
@@ -10308,7 +10487,7 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  btn.disabled = it.disabled;
  btn.title = it.title;
  btn.innerHTML = '<img' + (it.garmentImg ? ' class="char garment"' : it.charImg ? ' class="char"' : "") +
- ' loading="eager" decoding="async" src="' + it.img + '" alt=""' +
+ ' loading="eager" decoding="async" draggable="false" src="' + it.img + '" alt=""' +
  (it.wear && it.wear.fur >= 0 ? ' data-fur-thumb="' + it.wear.fur + '"' : "") +
  (it.wear && it.wear.outfit >= 0 ? ' data-outfit-thumb="' + it.wear.outfit + '"' : "") +
  (it.wear && it.wear.di !== undefined ? ' data-shawl-thumb="' + it.wear.di + '"' : "") + '>' +
@@ -10408,7 +10587,10 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
     not flown through yet; unchecking it allows replays. */
  var onlyNewFlights = true;
  function flownThrough(idx) {
- return !!(puzzleStore.cleared[idx] || puzzleStore.done[idx] ||
+ /* "沒飛過" means exactly that: a skipped flight sets cleared (to
+    unlock the next painting) and its puzzle can even be finished,
+    but she never flew it, so only-new must still offer it. */
+ return !!((puzzleStore.flown && puzzleStore.flown[idx]) ||
  puzzleStore.treasure[idx]);
  }
  function corridorPool() {
@@ -10430,6 +10612,11 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  return pool[0];
  }
  function renderMap() {
+ /* Re-rendering the corridor (open, only-new toggle, back from a
+    commission) always starts from a clean selection: a leftover
+    "press again to confirm" arm from an earlier visit or pool must
+    never fire on the next tap, nor leave its warning as the label. */
+ clearSingleArm();
  $("onlyNewChk").checked = onlyNewFlights;
  var pool = corridorPool(), seq = nextSequentialIdx();
  var seqBtn = $("seqBtn"), randomBtn = $("randomBtn2");
@@ -10438,6 +10625,7 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  ? "▶ 依順序繼續：" + SCENES[seq].artist + "・" + SCENES[seq].name
  : "依順序繼續（都飛過了）";
  randomBtn.disabled = !pool.length;
+ randomBtn.textContent = "隨機一幅";
  $("corridorStatus").textContent = !pool.length
  ? "已解鎖的都飛過了，取消勾選就能重玩。"
  : onlyNewFlights
@@ -10470,7 +10658,7 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  var page = $("collPage");
  page.className = "book-page " + (collBook.dir >= 0 ? "flip-next" : "flip-prev");
  var unlockedC = isUnlocked(idx);
- page.innerHTML = '<img class="bp-img' + (unlockedC ? "" : " locked-img") + '" src="' + GALLERY[idx].img + '" alt="' + (unlockedC ? paintingAlt(idx) : "未解鎖的畫作剪影") + '">' +
+ page.innerHTML = '<img class="bp-img' + (unlockedC ? "" : " locked-img") + '" draggable="false" src="' + GALLERY[idx].img + '" alt="' + (unlockedC ? paintingAlt(idx) : "未解鎖的畫作剪影") + '">' +
  '<div class="bp-head"><img class="emblem-img' + (unlockedC ? "" : " locked-emblem") + '" src="' + emblemSrc(idx) + '" alt="">' +
  '<div class="bp-name">' + (unlockedC ? sc.artist + "・" + sc.name + statusBadges(idx) : "？？？") + "</div></div>" +
  (unlockedC
@@ -10516,6 +10704,7 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  var gate = $("wardrobeGate"); if (gate) gate.hidden = show;
  }
  function openCollection() {
+ clearSingleArm(); wardrobeNotice = "";
  syncWardrobeGate();
  /* preload ALL outfit tiles + layers in parallel while she
  browses, so any wardrobe tap repaints the preview immediately
@@ -10549,10 +10738,21 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  });
  }
  var puzzleScene = -1, puzzlePlaced = 0, puzzleGate = -1, selectedPiece = null;
+ var puzzlePaysRun = false, puzzleCompleted = false;
  function openPuzzle(idx, gate) {
+ clearSingleArm();
  hideVeil();
  puzzleScene = idx; puzzlePlaced = 0; selectedPiece = null;
- puzzleGate = gate ? idx : -1;
+ puzzleGate = gate ? idx : -1; puzzleCompleted = false;
+ /* tester patrol v209: score/tickets are run counters with no
+    wallet behind them. Completing a first puzzle from the home
+    collection book added +300/+2 to a run that did not exist, and
+    starting the next flight reset both away; completing it on the
+    settlement screen inflated the score after settlement. Only a
+    live run context pays: the level-end gate, its gallery, or a
+    paused flight. Elsewhere the decor + done mark still land. */
+ puzzlePaysRun = !!gate || mode === "paused" || mode === "playing" ||
+ (!galleryReview && !$("galleryPanel").hidden);
  var g = GALLERY[idx], tr = TREASURES[idx], th = threadFor(idx);
  var locked = !puzzleStore.done[idx] && puzzleStore.frag[idx] < 9;
  renderThreadSteps($("puzzleSteps"), 2);
@@ -10567,7 +10767,9 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  : "把飛行收集的碎片拼回去，我們就進畫廊。") + "」"
  : puzzleStore.done[idx]
  ? "這幅已經拼完囉，再拼一次也很好。"
- : "凹凸接口對上了就會拼合。拼完得 金券 +2 與 300 分。";
+ : puzzlePaysRun
+ ? "凹凸接口對上了就會拼合。拼完得 金券 +2 與 300 分。"
+ : "凹凸接口對上了就會拼合。拼完會得到委託人的裝飾。";
  $("puzzleMsg").textContent = locked ? " 碎片 " + puzzleStore.frag[idx] + " / 9" : "";
  $("puzzleHintBtn").hidden = locked;
  /* exhausted hint stays visibly spent instead of inviting taps
@@ -10716,6 +10918,8 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  selectedPiece = null;
  }
  function placePiece(piece, slot) {
+ if (puzzleCompleted || piece.classList.contains("placed") ||
+ slot.querySelector(".puzzle-piece")) return;
  clearPieceSelection();
  piece.classList.remove("dragging", "selected");
  piece.style.width = ""; piece.style.height = ""; piece.style.left = ""; piece.style.top = "";
@@ -10741,7 +10945,12 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  }
  function attachPieceDrag(piece, slots) {
  piece.addEventListener("pointerdown", function (ev) {
- if (piece.classList.contains("placed")) return;
+ /* tester patrol v209: a second finger on the same piece started
+    a second drag; both pointerups placed it, puzzlePlaced counted
+    twice and the puzzle could complete with a piece still in the
+    tray. One active pointer per piece. */
+ if (piece.classList.contains("placed") || piece.dataset.dragging) return;
+ piece.dataset.dragging = "1";
  ev.preventDefault();
  var startX = ev.clientX, startY = ev.clientY, moved = false;
  var rect = piece.getBoundingClientRect();
@@ -10784,6 +10993,7 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  }
  }
  function cleanup() {
+ delete piece.dataset.dragging;
  piece.removeEventListener("pointermove", move);
  piece.removeEventListener("pointerup", up);
  piece.removeEventListener("pointercancel", up);
@@ -10806,6 +11016,18 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  }
  function up(e2) {
  cleanup();
+ if (e2.type === "pointercancel") {
+ /* tester patrol v210: a system-cancelled drag (notification shade,
+    gesture takeover) ran the drop logic and placed the piece the
+    player never released. Cancel returns it to the tray instead. */
+ if (moved) returnHome();
+ else {
+ piece.classList.remove("dragging");
+ piece.style.width = ""; piece.style.height = ""; piece.style.left = ""; piece.style.top = "";
+ placeholder.remove();
+ }
+ return;
+ }
  if (!moved) {
  /* tap: select / deselect, then tap a slot to place */
  piece.classList.remove("dragging");
@@ -10850,6 +11072,8 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  });
  }
  function completePuzzle() {
+ if (puzzleCompleted) return;
+ puzzleCompleted = true;
  var idx = puzzleScene;
  if (puzzleGate >= 0) {
  var gateIdx0 = puzzleGate;
@@ -10868,19 +11092,30 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  puzzleStore.done[idx] = true;
  if (puzzleGate < 0 && !puzzleStore.decorOwned[sceneDecor(idx)]) puzzleStore.decorOwned[sceneDecor(idx)] = true;
  savePuzzleStore();
- ticketsGot += 2;
- addScore("other", 300, false);
+ if (puzzlePaysRun) { ticketsGot += 2; addScore("other", 300, false); }
  updateHUD(true);
- $("puzzleMsg").textContent = " 拼完了！金券 +2 、+300 分，成就解鎖！";
- if (!$("galleryPanel").hidden) {
+ $("puzzleMsg").textContent = puzzlePaysRun
+ ? " 拼完了！金券 +2 、+300 分，成就解鎖！"
+ : " 拼完了！委託人的裝飾已經收進收藏冊。";
+ if (puzzlePaysRun && !$("galleryPanel").hidden) {
  $("gStats").textContent += "・拼圖獎勵 +300 分 +2";
  }
+ /* a paused-flight puzzle reward must survive a reload: the flight
+    snapshot taken at pause predates it */
+ if (puzzlePaysRun && (mode === "paused" || mode === "playing")) saveFlightSnap();
  checkAchievements();
  /* level-end puzzle reward joins the next painting's boundary;
     a collection-book puzzle mid-flight does not (see routeRun) */
+ /* tester patrol v209: sceneIdx still names the painting just
+    finished here (it advances only at the settlement choice), so
+    saving the boundary under sceneIdx overwrote the next-painting
+    boundary from startLevelEndFlow; reloading during puzzle /
+    story / gallery then lost the whole cumulative route total.
+    The boundary always belongs to the NEXT painting. */
  if (!galleryReview && ((puzzleGate >= 0 && puzzleGate < ROUTE_LEN - 1) ||
  (!$("galleryPanel").hidden && galleryForScene >= 0 &&
- galleryForScene < ROUTE_LEN - 1))) saveRouteRun(sceneIdx);
+ galleryForScene < ROUTE_LEN - 1)))
+ saveRouteRun((puzzleGate >= 0 ? puzzleGate : galleryForScene) + 1);
  } else {
  $("puzzleMsg").textContent = " 又拼完一次，手感真好！";
  }
@@ -11456,7 +11691,7 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  $("storyPanel").scrollTop = 0; syncUnderlay();
  }
  function renderStoryDeduce() {
- var sg = storyGuess, idx = sg.idx, act = STORY_DEDUCE_ACTS[sg.act];
+ var sg = storyGuess, idx = sg.idx, act = STORY_DEDUCE_ACTS[sg.act], actNo = sg.act;
  var box = $("storyCards"); box.innerHTML = "";
  $("storyHint").textContent = "線索卡 " + sg.got.length + "/4・" + act.title +
  (sg.got.indexOf(act.cat) >= 0
@@ -11480,6 +11715,14 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  b.className = "story-card-btn";
  b.textContent = STORIES[oi][act.cat];
  b.addEventListener("click", function () {
+ /* tester patrol v209: the next question renders in the same spot
+    synchronously, so a rapid second tap answered it unseen. Brief
+    lock, like the commission riddle's answering guard. */
+ if (sg.answering || sg.act !== actNo) return;
+ sg.answering = true;
+ Array.prototype.forEach.call(box.querySelectorAll(".story-card-btn"),
+ function (el) { el.disabled = true; });
+ setTimeout(function () { if (storyGuess === sg) sg.answering = false; }, 420);
  sg.picks.push({ act: sg.act, correct: oi === idx, text: STORIES[oi][act.cat] });
  AudioSys.ensure(); AudioSys.collect(false);
  sg.reaction = ["Opal 把你的答案記下來，耳朵抖了一下：「好，開頭選好了。可是委託人剛才，好像還瞞著什麼。」",
@@ -11509,6 +11752,7 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  function finishStoryGuess(skipped) {
  if (!storyGuess) return;
  var idx = storyGuess.idx;
+ var returnTo0 = storyGuess.returnTo;
  lastStoryVerdict = "";
  if (!skipped) {
  var picks = storyGuess.picks;
@@ -11519,7 +11763,11 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  once per painting, and only on a run that actually flew; a
  skipped or repeat guess still shows the verdict, unpaid, and a
  skipped first guess does not spend the one payout. */
- var payOut = !flightSkipped && !puzzleStore.storyPaid[idx];
+ /* tester patrol v209: guessing from the exhibition-wall review
+    (home or settlement) also paid, inflating a settled score or
+    vanishing into a non-existent run. Review still unlocks the
+    told acts; the one payout waits for a flown level-end visit. */
+ var payOut = !returnTo0 && !flightSkipped && !puzzleStore.storyPaid[idx];
  var pts = payOut ? addScore("other", correct * 50, false) : 0;
  var style = correct === 3 ? "全對"
  : correct === 2 ? "對了兩題" : correct === 1 ? "對了一題" : "跟真正的故事完全不一樣";
@@ -11544,14 +11792,16 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  lastStoryVerdict += storyToldMask(idx) === 15
  ? " 線索卡全齊了，完整的故事解說已經打開！"
  : " 還缺 " + (4 - storyCount(idx)) + " 張線索卡，缺的那幾段先鎖著，等你收集到再看。";
- if (!payOut) lastStoryVerdict += flightSkipped
+ if (!payOut) lastStoryVerdict += returnTo0
+ ? " 這次是展覽牆複習，故事獎勵留到飛完這一幅再領。"
+ : flightSkipped
  ? " 這次跳過了飛行，故事獎勵先不發；飛完這一幅再猜，獎勵還在。"
  : " 這一幅的故事獎勵已經領過了，這次就當複習。";
  }
  var returnTo = storyGuess.returnTo;
  storyGuess = null;
  $("storyPanel").hidden = true;
- if (!returnTo && idx < ROUTE_LEN - 1) saveRouteRun(sceneIdx);
+ if (!returnTo && idx < ROUTE_LEN - 1) saveRouteRun(idx + 1); /* boundary = next painting, see completePuzzle */
  openGallery(idx, returnTo);
  }
  /* Opal in the viewing scene wears the配搭 recorded when this level
@@ -11978,6 +12228,7 @@ never a straight gold seam across it */
  $("galleryCaption").hidden = false;
  }
  function openGallery(idx, review) {
+ clearSingleArm();
  hideVeil();
  galleryForScene = idx;
  galleryReview = review || null;
@@ -12003,17 +12254,20 @@ never a straight gold seam across it */
  gift += "<br> 「這個也送你——『" + DECORS[sceneDecor(idx)].label + "』（" + DECORS[sceneDecor(idx)].ability +
  "），穿上它，下一幅畫會更好飛。」";
  var giftDecor = sceneDecor(idx);
- var eqNow = equippedDecors().filter(function (di) {
- var z = function (d) { var sl = DECOR_SLOT[d];
- return sl === "head" || sl === "ear" ? "head" : sl === "hand" ? "hand" : "body"; };
- if (isShawlDecor(giftDecor) && isShawlDecor(di)) return false;
- return z(di) !== z(giftDecor) || synergyPartner(di, giftDecor);
+ var eqNow = equippedDecors();
+ /* Auto-wearing the gift must never clear a piece she chose: the
+    old zone filter dropped a hat for a gifted earring (and a
+    brooch for a gifted capelet). Only put it on when its exact
+    slot is free (or a synergy partner nests there), the ability
+    cap has room, and it does not fight the outfit / held item. */
+ var slotTaken = eqNow.some(function (di) {
+ return DECOR_SLOT[di] === DECOR_SLOT[giftDecor] &&
+ !synergyPartner(di, giftDecor);
  });
- /* tester repeat-play: this pushed the scene index, so for the
-    paintings past #42 the "just put it on for you" gift equipped the
-    wrong piece (or an unowned one that filtered straight back out) */
- if (eqNow.length < 2 && eqNow.indexOf(giftDecor) < 0 &&
- !(isShawlDecor(giftDecor) && puzzleStore.outfit >= 0)) {
+ if (eqNow.length < 2 && !slotTaken && eqNow.indexOf(giftDecor) < 0 &&
+ !(isShawlDecor(giftDecor) && puzzleStore.outfit >= 0) &&
+ !(DECOR_SLOT[giftDecor] === "hand" &&
+ (puzzleStore.palette || puzzleStore.candle))) {
  eqNow.push(giftDecor);
  puzzleStore.equippedDecors = eqNow;
  puzzleStore.equippedDecor = eqNow[0];
@@ -12044,7 +12298,7 @@ never a straight gold seam across it */
     record again here so 本關分 and 本關最佳 always agree, and the
     snapshot includes any accessory just auto-equipped. */
  if (!reviewing && !flightSkipped) recordSceneResult(idx, score - sceneStartScore);
- if (!reviewing && idx < ROUTE_LEN - 1) saveRouteRun(sceneIdx);
+ if (!reviewing && idx < ROUTE_LEN - 1) saveRouteRun(idx + 1); /* boundary = next painting, see completePuzzle */
  var fragNow = puzzleStore.frag[idx];
  var pzBtn = $("gPuzzleBtn");
  if (puzzleStore.done[idx]) { pzBtn.textContent = " 拼圖已還原・重玩"; pzBtn.disabled = false; }
@@ -12226,7 +12480,7 @@ never a straight gold seam across it */
  missionProg = 0; missionSpawnT = 1.2; constPoints = [];
  curPhase = 0; checkpointDist = dist; sceneElapsed = 0;
  entities = []; sceneStartScore = score; flightSkipped = false;
- refreshGuards();
+ refreshGuards(); captureCheckpoint();
  saveProgress({ kind: "route", idx: nextIdx, daily: false });
  saveRouteRun(nextIdx);
  updateHUD(true); syncProgressBar();
@@ -12274,7 +12528,7 @@ never a straight gold seam across it */
  missionProg = 0; missionDoneFlags = SCENES.map(function () { return false; });
  missionSpawnT = 1.1; constPoints = [];
  parts = { stars: 0, tickets: 0, friends: 0, combo: 0, near: 0, mission: 0, scene: 0, time: 0, distance: 0, other: 0, treasure: 0 };
- dashT = 0; dashCD = 0; magnetT = 0; shield = false; boostT = 0; windT = 0; paintT = 0; wrenT = 0;
+ dashT = 0; dashCD = 0; magnetT = 0; shield = false; shieldOther = false; shieldDecorActive = false; boostT = 0; windT = 0; paintT = 0; wrenT = 0;
  nearStreak = 0; doubleT = 0; lastStoryVerdict = "";
  collectCountRun = 0; ticketCountRun = 0; window.__godivaUsedRun = false; refreshGuards();
  lumiCD = 0; lumiT = 0; friendFlags = {}; sawStarry = startIdx === 9;
@@ -12293,7 +12547,7 @@ never a straight gold seam across it */
  exciteT = 0; surpriseT = 0; dizzyT = 0; delightT = 0; ghostSurpriseT = 0;
  player.x = W * 0.32; player.y = H * 0.44; player.vy = 0;
  if (!threadFor(startIdx)) autoThread(startIdx);
- updateHUD(true); showBanner(startIdx);
+ updateHUD(true); syncProgressBar(); showBanner(startIdx);
  }
  function skippedCount() { return Object.keys(skippedScenes).length; }
  function beginFlight() {
@@ -12308,8 +12562,9 @@ never a straight gold seam across it */
  $("storyPanel").hidden = true; $("levelEndPanel").hidden = true; syncUnderlay();
  /* riddle bonus is added after reset()'s HUD paint; without this
  the flight opened showing 0/0 until the first collect */
- updateHUD(true);
+ updateHUD(true); syncProgressBar();
  setPauseIcon(true);
+ captureCheckpoint();
  AudioSys.ensure(); AudioSys.startMusic();
  }
 
@@ -12707,6 +12962,8 @@ never a straight gold seam across it */
  b.className = "riddle-opt";
  b.innerHTML = "<span>" + inv.label + '<span class="opt-why">' + inv.why + "</span></span>";
  b.addEventListener("click", function () {
+ if (pe.answering) return; pe.answering = true;
+ setTimeout(function () { pe.answering = false; }, 420);
  pe.evidence[inv.id] = true; pe.seenEvidence[inv.id] = true; pe.investigations++;
  puzzleStore.gateSeen[idx] = (puzzleStore.gateSeen[idx] || 0) |
  (1 << INVESTIGATIONS.indexOf(inv));
@@ -12727,6 +12984,8 @@ never a straight gold seam across it */
  go.className = "riddle-opt";
  go.innerHTML = pe.swapUsed ? "<span>不再查了，直接選答案<span class=\"opt-why\">已經查過一件，換查獎勵少一點。</span></span>" : "<span>什麼都不查，直接選答案<span class=\"opt-why\">靠觀察和推理。獎勵最多。</span></span>";
  go.addEventListener("click", function () {
+ if (pe.answering) return; pe.answering = true;
+ setTimeout(function () { pe.answering = false; }, 420);
  /* committing to answer unchecked is a commitment too: bit 8 keeps
     a reload from handing back the investigation choice */
  puzzleStore.gateSeen[idx] = (puzzleStore.gateSeen[idx] || 0) | 8;
@@ -12917,6 +13176,7 @@ never a straight gold seam across it */
  syncUnderlay();
  document.body.classList.remove("not-flying");
  showBanner(sceneIdx);
+ captureCheckpoint(); /* riddle bonus is inside the checkpoint total */
  saveProgress({ kind: "route", idx: sceneIdx, daily: false });
  toast(pe.replay ? "直接飛行・寶物在畫面" + BAND_NAMES[thread.band]
  : "去畫面" + BAND_NAMES[thread.band] + "找寶物", 2.6);
@@ -12957,11 +13217,17 @@ never a straight gold seam across it */
  ? SCENE_START[snap.idx] + clamp(snap.frac, 0, 0.92) * SCENE_LENS[snap.idx]
  : clamp(snap.dist || SCENE_START[snap.idx],
  SCENE_START[snap.idx], SCENE_START[snap.idx] + SCENE_LENS[snap.idx] * 0.92);
- score = snap.score || 0; sceneStartScore = snap.sceneStartScore || 0;
+ /* tester patrol v209: a corrupt/old flight snapshot could carry
+    negative or astronomic counters straight into the HUD, mission
+    progress and settlement. Clamp like routeRun already does. */
+ score = saneInt(snap.score, 0, 99999999, 0);
+ sceneStartScore = Math.min(score, saneInt(snap.sceneStartScore, 0, 99999999, 0));
  lives = clamp(Math.round((snap.lives || 3) * 2) / 2, 0.5, maxLives());
- starsGot = snap.starsGot || 0; ticketsGot = snap.ticketsGot || 0;
- runTime = snap.runTime || 0; missionsDone = snap.missionsDone || 0;
- missionProg = snap.missionProg || 0;
+ starsGot = saneInt(snap.starsGot, 0, 99999, 0);
+ ticketsGot = saneInt(snap.ticketsGot, 0, 99999, 0);
+ runTime = Math.min(999999, Math.max(0, Number(snap.runTime) || 0));
+ missionsDone = saneInt(snap.missionsDone, 0, SCENES.length, 0);
+ missionProg = Math.min(9999, Math.max(0, Number(snap.missionProg) || 0));
  missionDoneFlags[snap.idx] = !!snap.missionDone;
  treasureFound[snap.idx] = !!snap.treasure;
  /* run accounting: without this, reset() zeroed the breakdown and
@@ -12969,7 +13235,7 @@ never a straight gold seam across it */
     painting and the settlement rows no longer summed to the score */
  if (snap.parts && typeof snap.parts === "object" && !Array.isArray(snap.parts)) {
  Object.keys(parts).forEach(function (k) {
- var n = Number(snap.parts[k]); if (isFinite(n)) parts[k] = Math.max(0, Math.floor(n));
+ parts[k] = saneInt(snap.parts[k], 0, 99999999, 0);
  });
  }
  maxCombo = Math.max(0, Math.floor(snap.maxCombo || 0));
@@ -13008,6 +13274,18 @@ never a straight gold seam across it */
  if (Array.isArray(snap.hiddenFragSpawned))
  hiddenFragSpawned = [0, 1, 2].map(function (hi) { return !!snap.hiddenFragSpawned[hi]; });
  endWarned[snap.idx] = false;
+ if (snap.guardUsed && typeof snap.guardUsed === "object") {
+ guardUsed = { crow: saneInt(snap.guardUsed.crow, 0, 9, 0),
+ umbrella: saneInt(snap.guardUsed.umbrella, 0, 9, 0),
+ parasol: saneInt(snap.guardUsed.parasol, 0, 9, 0) };
+ shieldOther = !!snap.shieldOther;
+ shieldDecorActive = !!snap.shieldDecorActive;
+ shieldDecorGranted = !!snap.shieldDecorGranted;
+ window.__godivaUsedRun = !!snap.godivaUsed;
+ dashCD = Math.min(30, Math.max(0, Number(snap.dashCD) || 0));
+ lumiCD = Math.min(120, Math.max(0, Number(snap.lumiCD) || 0));
+ syncWardrobeGuards(); /* guard counts = worn max - spent, as paused */
+ }
  beginFlight();
  updateHUD(true);
  toast("回到剛才那一關，繼續飛——本關 +" + Math.max(0, score - sceneStartScore) +
@@ -13026,20 +13304,36 @@ never a straight gold seam across it */
     Ask twice, like the restart link and leaderboard clear already do.
     Returns false when the first tap only armed the confirmation. */
  var singleArmBtn = null, singleArmIdx = -1, singleArmTimer = 0;
+ var singleArmOrig = "", randomArmIdx = -1, seqArmIdx = -1;
+ /* One place owns the whole armed-confirmation state. Every exit
+    from it — timeout, toggling only-new, leaving/reopening the
+    corridor, flipping the collection book, opening the board —
+    goes through here, so the button label, the drawn painting and
+    the next tap can never disagree (the old code cleared only the
+    button on timeout and only the drawn idx on toggle, leaving a
+    warning label that re-armed forever and never started). */
+ function clearSingleArm() {
+ clearTimeout(singleArmTimer); singleArmTimer = 0;
+ if (singleArmBtn && singleArmOrig)
+ singleArmBtn.textContent = singleArmOrig;
+ singleArmBtn = null; singleArmIdx = -1; singleArmOrig = "";
+ randomArmIdx = -1; seqArmIdx = -1;
+ }
  function startSingle(idx, daily, btn) {
  var run = puzzleStore.routeRun;
  if (btn && !singleMode && run && (run.idx > 0 || run.score > 0) &&
  !(singleArmBtn === btn && singleArmIdx === idx)) {
+ clearSingleArm(); /* restore any previously armed button first */
  singleArmBtn = btn; singleArmIdx = idx;
- var orig = btn.textContent;
+ singleArmOrig = btn.textContent;
  btn.textContent = "離開主航線？累積總分不保留，再按一次確定";
- clearTimeout(singleArmTimer);
  singleArmTimer = setTimeout(function () {
- if (singleArmBtn === btn) { singleArmBtn = null; singleArmIdx = -1; btn.textContent = orig; }
+ clearSingleArm();
+ if (!$("mapPanel").hidden) renderMap();
  }, 4000);
  return false;
  }
- clearTimeout(singleArmTimer); singleArmBtn = null; singleArmIdx = -1;
+ clearSingleArm();
  requestEntry("single", idx, daily);
  return true;
  }
@@ -13203,7 +13497,7 @@ never a straight gold seam across it */
  (newBest ? "，還破了本關最佳！" : "。")
  : "Opal 張開空空的爪子，降落在漩渦星空下的村莊。主航線累積總分如下。")
  : "飛到「" + SCENES[sceneIdx].artist + "・" + SCENES[sceneIdx].name +
- "」時生命用完了。從檢查點繼續這一幅，分數會保留；也可以" +
+ "」時生命用完了。從檢查點繼續這一幅，這一段重新飛、分數回到檢查點；也可以" +
  (singleMode ? "這一幅從頭飛。" : "從第一幅開始主航線。")) + friendNames;
  var rows = [
  ['<img class="row-ico wide" src="assets/sprites-sm/ticket.webp?v=2" alt="">金券（' + ticketsGot + " 張）", parts.tickets],
@@ -13432,6 +13726,7 @@ never a straight gold seam across it */
  the dense stretch, and a themed climax event entering the final third. */
  function onPhaseChange(phase) {
  checkpointDist = SCENE_START[sceneIdx] + SCENE_LENS[sceneIdx] * phase / 3;
+ captureCheckpoint();
  if (phaseAnnounced[sceneIdx][phase]) return;
  phaseAnnounced[sceneIdx][phase] = true;
  entities.push({ type: "checkpoint", x: spawnX(90), y: H * 0.42, r: 30, seed: Math.random() * 9 });
@@ -13439,14 +13734,14 @@ never a straight gold seam across it */
  AudioSys.power();
  if (threadFor(sceneIdx)) thread.act = phase + 1;
  if (phase === 1) {
- toast(" 飛到一半了：" + (STORIES[sceneIdx] ? STORIES[sceneIdx][1] : "") + "（補血鈴鐺來了）", 4.6);
+ toast(" 飛進密集段了：" + (STORIES[sceneIdx] ? STORIES[sceneIdx][1] : "") + "（補血鈴鐺來了）", 4.6);
  for (var i = 0; i < 6; i++) {
  entities.push({ type: "star", x: spawnX(220 + i * 54), y: clamp(H * 0.4 + Math.sin(i / 5 * Math.PI) * -70, 96, H - 130), r: 17, seed: i });
  }
  entities.push({ type: "ticket", x: spawnX(580), y: H * 0.36, r: 24, seed: 3 });
  } else if (phase === 2) {
- toast(" 快到了：" + (STORIES[sceneIdx] ? STORIES[sceneIdx][2] : ""), 4.6);
- if (hasDecor(20) || hasSynergy(4, 8) || hasDecor(39) || hasSynergy(64, 13)) { shield = true; refreshDecorPill(); }
+ toast(" 飛進最後一段了：" + (STORIES[sceneIdx] ? STORIES[sceneIdx][2] : ""), 4.6);
+ if (hasDecor(20) || hasSynergy(4, 8) || hasDecor(39) || hasSynergy(64, 13)) { shieldOther = true; syncShieldState(); refreshDecorPill(); }
  if (hasDecor(29)) {
  var rows = hasSynergy(28, 29) ? 2 : 1;
  for (var r2 = 0; r2 < rows; r2++)
@@ -13639,11 +13934,11 @@ never a straight gold seam across it */
  AudioSys.treasure();
  } else if (e.type === "checkpoint") {
  if (lives < maxLives()) {
- lives = Math.min(maxLives(), lives + 1); if (hasDecor(21) || hasDecor(60)) shield = true;
+ lives = Math.min(maxLives(), lives + 1); if (hasDecor(21) || hasDecor(60)) { shieldOther = true; syncShieldState(); }
  floater(e.x, e.y - 44, LT("補血 +1♥", "Heart +1♥"), "#ffb7cd");
  toast(" 畫廊鈴鐺響起，生命回復！");
  } else if (!shield) {
- shield = true;
+ shieldOther = true; syncShieldState();
  floater(e.x, e.y - 44, LT("鈴鐺護盾！", "Bell shield!"), "#bfe6ff");
  toast(" 滿血！鈴鐺變成護盾陪你飛");
  } else {
@@ -13671,6 +13966,13 @@ never a straight gold seam across it */
  }
  checkAchievements();
  updateHUD();
+ /* tester patrol v209: fragments / treasure / story cards persist
+    immediately, but the flight snapshot only saved every 2s.
+    Reloading inside that window resumed before the pickup with
+    the persistent gain kept, so the same treasure paid +3
+    fragments again and again. Snapshot persistent pickups now. */
+ if (e.type === FRAG_TYPE[sceneIdx] || e.type === "treasure" ||
+ e.type === "storycard" || e.type === "hiddenfrag") saveFlightSnap();
  }
  /* Lumi's friend skill: she flies beside Opal, lighting the way and
  drawing collectibles in. Cooldown keeps it special. */
@@ -13730,6 +14032,79 @@ never a straight gold seam across it */
  entities.push({ type: "checkpoint", x: spawnX(90), y: H * 0.42, r: 30,
  seed: Math.random() * 9 });
  }
+ /* tester patrol v209: checkpoint revive / death-continue rewound
+    dist to the sub-stage start but kept every point, ticket,
+    fragment and story card collected in that segment, and the
+    segment respawned whole - dying on purpose farmed the same
+    third of a painting forever, leaderboard included. A checkpoint
+    snapshot now rolls run counters and this painting's persistent
+    collectibles back to the checkpoint moment; retrying re-earns
+    the segment exactly once. Run time is NOT rolled back, so the
+    time bonus still prices the retries. */
+ var checkpointSnap = null;
+ function captureCheckpoint() {
+ if (!(sceneIdx >= 0 && sceneIdx < SCENES.length)) return;
+ var th = threadFor(sceneIdx);
+ checkpointSnap = { idx: sceneIdx, dist: checkpointDist,
+ score: score, starsGot: starsGot, ticketsGot: ticketsGot,
+ friendsMet: friendsMet, maxCombo: maxCombo, nearMiss: nearMiss,
+ missionsDone: missionsDone, missionProg: missionProg,
+ missionDone: !!missionDoneFlags[sceneIdx],
+ collectCountRun: collectCountRun, ticketCountRun: ticketCountRun,
+ parts: Object.assign({}, parts || {}),
+ treasureFound: !!treasureFound[sceneIdx],
+ treasureThanked: !!treasureThanked[sceneIdx],
+ friendFlags: Object.assign({}, friendFlags),
+ friendSpawned: Object.assign({}, friendSpawned),
+ frag: puzzleStore.frag[sceneIdx], story: storyMask(sceneIdx),
+ storyGot: th && th.storyGot ? th.storyGot.slice() : null,
+ treasureOwned: !!puzzleStore.treasure[sceneIdx],
+ decorOwned: !!puzzleStore.decorOwned[sceneDecor(sceneIdx)],
+ shield: !!shield, shieldOther: !!shieldOther,
+ shieldDecorActive: !!shieldDecorActive,
+ shieldDecorGranted: !!shieldDecorGranted,
+ crowGuard: crowGuard, umbrellaGuard: umbrellaGuard,
+ parasolGuard: parasolGuard,
+ guardUsed: Object.assign({}, guardUsed),
+ godivaUsed: !!window.__godivaUsedRun };
+ }
+ function restoreCheckpoint() {
+ var snap = checkpointSnap;
+ if (!snap || snap.idx !== sceneIdx) return false;
+ score = snap.score; starsGot = snap.starsGot;
+ ticketsGot = snap.ticketsGot; friendsMet = snap.friendsMet;
+ maxCombo = snap.maxCombo; nearMiss = snap.nearMiss;
+ missionsDone = snap.missionsDone; missionProg = snap.missionProg;
+ missionDoneFlags[sceneIdx] = snap.missionDone;
+ collectCountRun = snap.collectCountRun;
+ ticketCountRun = snap.ticketCountRun;
+ parts = Object.assign({ stars: 0, tickets: 0, friends: 0, combo: 0,
+ near: 0, mission: 0, scene: 0, time: 0, distance: 0, other: 0,
+ treasure: 0 }, snap.parts);
+ treasureFound[sceneIdx] = snap.treasureFound;
+ treasureThanked[sceneIdx] = snap.treasureThanked;
+ friendFlags = Object.assign({}, snap.friendFlags);
+ friendSpawned = Object.assign({}, snap.friendSpawned);
+ combo = 0; comboTimer = 0; nearStreak = 0; distScoreAcc = 0;
+ shieldOther = snap.shieldOther !== undefined ? !!snap.shieldOther : !!snap.shield;
+ shieldDecorActive = !!snap.shieldDecorActive;
+ shieldDecorGranted = snap.shieldDecorGranted;
+ syncShieldState();
+ crowGuard = snap.crowGuard; umbrellaGuard = snap.umbrellaGuard;
+ parasolGuard = snap.parasolGuard;
+ guardUsed = Object.assign({}, snap.guardUsed);
+ window.__godivaUsedRun = snap.godivaUsed;
+ if (!puzzleStore.done[sceneIdx]) {
+ puzzleStore.frag[sceneIdx] = snap.frag;
+ if (!snap.decorOwned) puzzleStore.decorOwned[sceneDecor(sceneIdx)] = false;
+ }
+ puzzleStore.story[sceneIdx] = snap.story;
+ puzzleStore.treasure[sceneIdx] = snap.treasureOwned;
+ var th = threadFor(sceneIdx);
+ if (th && snap.storyGot) th.storyGot = snap.storyGot.slice();
+ savePuzzleStore(); refreshDecorPill();
+ return true;
+ }
  function handleLivesOut() {
  if (lives > 0) return false;
  /* Checkpoint revive, once per level: back to the sub-stage start. */
@@ -13737,14 +14112,16 @@ never a straight gold seam across it */
  checkpointUsed[sceneIdx] = true;
  hideFlightEndNotice();
  lives = 2; dist = checkpointDist; entities = [];
+ restoreCheckpoint();
  endWarned[sceneIdx] = sceneFrac() > 0.96 ? 2 : sceneFrac() > 0.88 ? true : false;
  curPhase = phaseOf(sceneFrac());
  rewindSpawnFlags();
  invuln = 2.6; player.y = H * 0.44; player.vy = 0;
+ saveFlightSnap();
  toast(" 檢查點鈴鐺響起！回到小段起點再飛一次");
  burst(player.x, player.y, 30, ["#ffd166", "#ffb7cd", "#bfe6ff"]);
  AudioSys.power();
- updateHUD(true);
+ updateHUD(true); syncProgressBar();
  return true;
  }
  endGame(false);
@@ -13755,7 +14132,7 @@ never a straight gold seam across it */
  if (isSoftObstacle(e.type)) {
  /* Gentle obstacles cost half a heart: paint on the face + slow down. */
  if (parasolGuard > 0) {
- parasolGuard--; invuln = 1.4; refreshDecorPill();
+ parasolGuard--; guardUsed.parasol++; invuln = 1.4; refreshDecorPill();
  floater(player.x, player.y - 64, LT("小陽傘擋住了！", "Parasol blocked it!"), "#ffe9c9");
  burst(player.x, player.y, 16, ["#ffe9c9", "#ffd166", "#ffffff"]);
  surpriseT = Math.max(surpriseT, 0.55);
@@ -13777,7 +14154,7 @@ never a straight gold seam across it */
  return;
  }
  if (e.type === "crow" && crowGuard > 0) {
- crowGuard--; invuln = 1.6; refreshDecorPill();
+ crowGuard--; guardUsed.crow++; invuln = 1.6; refreshDecorPill();
  floater(player.x, player.y - 62, LT("高帽擋住烏鴉了！", "Hat blocked the crow!"), "#ffe9a8");
  burst(player.x, player.y, 18, ["#ffd166", "#ffb347", "#ffffff"]);
  surpriseT = Math.max(surpriseT, 0.55);
@@ -13786,7 +14163,7 @@ never a straight gold seam across it */
  /* tester repeat-play: the rain-umbrella brooch says it blocks a
     cloud OR a hard hit, but crows (the other hard hit) went through */
  if ((e.type === "cloud" || e.type === "crow") && umbrellaGuard > 0) {
- umbrellaGuard--; invuln = 1.6; refreshDecorPill();
+ umbrellaGuard--; guardUsed.umbrella++; invuln = 1.6; refreshDecorPill();
  floater(player.x, player.y - 62, LT("雨傘擋住了！", "Umbrella blocked it!"), "#bfe6ff");
  burst(player.x, player.y, 18, ["#bfe6ff", "#ffffff", "#ffd166"]);
  surpriseT = Math.max(surpriseT, 0.55);
@@ -13799,7 +14176,8 @@ never a straight gold seam across it */
  AudioSys.power(); updateHUD(); return;
  }
  if (shield) {
- shield = false; invuln = 1.6; refreshDecorPill(); surpriseT = Math.max(surpriseT, 0.65); shadowPulse = 1;
+ if (shieldDecorActive) shieldDecorActive = false; else shieldOther = false;
+ syncShieldState(); invuln = 1.6; refreshDecorPill(); surpriseT = Math.max(surpriseT, 0.65); shadowPulse = 1;
  floater(player.x, player.y - 62, LT("護盾擋住了！", "Shield blocked it!"), "#bfe6ff");
  burst(player.x, player.y, 18, ["#bfe6ff", "#ffd166", "#ffffff"]);
  rings.push({ x: player.x, y: player.y, t: 0 });
@@ -14226,7 +14604,7 @@ never a straight gold seam across it */
  burst(player.x + 20, player.y, 16, ["#f6c9d8", "#e86a8a", "#ffd166"]);
  delightT = Math.max(delightT, 0.9);
  AudioSys.power();
- missionAdvance(1);
+ missionAdvance(1); saveFlightSnap(); /* persistent fragment, see collect */
  } else floater(e.x, e.y - 64, LT("差一點…", "So close..."), "#dbe4ff");
  }
  return true;
@@ -14489,12 +14867,13 @@ never a straight gold seam across it */
  });
  ctx.restore();
 
- /* HUD DOM sync at 10Hz: progress via transform, conic cooldowns and
- labels only when their displayed value actually changes. */
+ /* Progress bar every frame (writes are keyed on the rounded
+    distance, so idle frames cost nothing) instead of stepping at
+    10Hz behind the background scroll; rest of HUD sync stays 10Hz. */
+ syncProgressBar();
  var hudNow = performance.now();
  if (hudNow - lastHudSync > 100) {
  lastHudSync = hudNow;
- syncProgressBar();
  var mDef = MISSIONS[sceneIdx];
  var trNow = TREASURES[sceneIdx];
  var thNow = threadFor(sceneIdx);
@@ -14787,43 +15166,52 @@ never a straight gold seam across it */
  });
  $("continueDeathBtn").addEventListener("click", function () {
  if (mode !== "over") return;
- score = Math.max(0, score - deathBonus);
- if (parts) parts.scene = Math.max(0, parts.scene - deathBonus);
- deathBonus = 0;
- lives = 2; invuln = 2.6; sceneElapsed = 0;
  dist = clamp(checkpointDist, SCENE_START[sceneIdx],
  SCENE_START[sceneIdx] + SCENE_LENS[sceneIdx] * 0.9);
+ if (!restoreCheckpoint()) {
+ score = Math.max(0, score - deathBonus);
+ if (parts) parts.scene = Math.max(0, parts.scene - deathBonus);
+ }
+ deathBonus = 0;
+ lives = 2; invuln = 2.6; sceneElapsed = 0;
  checkpointUsed[sceneIdx] = true;
+ curPhase = phaseOf(sceneFrac());
+ endWarned[sceneIdx] = sceneFrac() > 0.96 ? 2 : sceneFrac() > 0.88 ? true : false;
  entities = []; rewindSpawnFlags();
  resetInput(); hideVeil();
  $("endPanel").hidden = true;
  document.body.classList.remove("not-flying");
  mode = "playing"; setPauseIcon(true);
  AudioSys.ensure(); AudioSys.startMusic();
- updateHUD(true); saveFlightSnap();
- toast("從檢查點繼續這一幅，生命回 2——本關 +" +
- Math.max(0, score - sceneStartScore) + " 分保留著", 3.4);
+ updateHUD(true); syncProgressBar(); saveFlightSnap();
+ toast("從檢查點繼續這一幅，生命回 2——回到檢查點時的分數，這一段重新飛", 3.4);
  });
  /* the drawn painting must stay fixed while the route-abandon
     confirmation is armed: redrawing on the second tap changed the
-    idx, so the guard re-armed forever and random never opened */
- var randomArmIdx = -1, seqArmIdx = -1;
+    idx, so the guard re-armed forever and random never opened.
+    Arming also says so in the status line, so the first tap never
+    looks like it did nothing. */
  $("randomBtn2").addEventListener("click", function () {
  var idx = singleArmBtn === this && randomArmIdx >= 0 ? randomArmIdx : randomSceneIdx();
  if (idx < 0) return;
- if (startSingle(idx, false, this)) randomArmIdx = -1;
- else randomArmIdx = idx;
+ if (!startSingle(idx, false, this)) {
+ randomArmIdx = idx;
+ $("corridorStatus").textContent =
+ "隨機一幅已選好。離開主航線累積總分不保留，再按一次確定。";
+ }
  });
  $("seqBtn").addEventListener("click", function () {
  var idx = singleArmBtn === this && seqArmIdx >= 0 ? seqArmIdx : nextSequentialIdx();
  if (idx < 0) return;
- if (startSingle(idx, false, this)) seqArmIdx = -1;
- else seqArmIdx = idx;
+ if (!startSingle(idx, false, this)) {
+ seqArmIdx = idx;
+ $("corridorStatus").textContent = "已選：" + SCENES[idx].artist +
+ "・" + SCENES[idx].name + "。離開主航線累積總分不保留，再按一次確定。";
+ }
  });
  $("onlyNewChk").addEventListener("change", function () {
  onlyNewFlights = this.checked;
- randomArmIdx = -1; seqArmIdx = -1;
- renderMap();
+ renderMap(); /* clears any armed selection from the old pool */
  });
  $("storyNextBtn").addEventListener("click", function () {
  var acts = STORIES[galleryForScene] || [];
@@ -14906,9 +15294,11 @@ never a straight gold seam across it */
  syncUnderlay();
  });
  $("collPrev").addEventListener("click", function () {
+ clearSingleArm(); /* flipping away drops an armed fly confirmation */
  collBook.page = (collBook.page - 1 + SCENES.length) % SCENES.length; collBook.dir = -1; renderCollectionPage();
  });
  $("collNext").addEventListener("click", function () {
+ clearSingleArm();
  collBook.page = (collBook.page + 1) % SCENES.length; collBook.dir = 1; renderCollectionPage();
  });
  $("wardrobePrev").addEventListener("click", function () { wardrobeFlip(-1); });
@@ -14921,12 +15311,13 @@ never a straight gold seam across it */
  if (singleMode) startSingle(singleIdx, dailyRun); else startGame();
  });
  ["mapBtn", "mapBtn2"].forEach(function (id) { $(id).addEventListener("click", openMap); });
- $("closeMapBtn").addEventListener("click", function () { $("mapPanel").hidden = true; ensurePanelVisible(); });
- $("closeMapBtnTop").addEventListener("click", function () { $("mapPanel").hidden = true; ensurePanelVisible(); });
+ $("closeMapBtn").addEventListener("click", function () { clearSingleArm(); $("mapPanel").hidden = true; ensurePanelVisible(); });
+ $("closeMapBtnTop").addEventListener("click", function () { clearSingleArm(); $("mapPanel").hidden = true; ensurePanelVisible(); });
  /* tester 2026-12-27: after a flight there was no direct way home -
     settlement and corridor only looped between each other. One
     goHome for both: every panel closes, the start panel returns. */
  function goHome() {
+ clearSingleArm();
  PANEL_IDS.forEach(function (id) { $(id).hidden = id !== "startPanel"; });
  mode = "ready";
  document.body.classList.add("not-flying");
@@ -15052,6 +15443,8 @@ never a straight gold seam across it */
  });
  syncGalleryToggle();
  function openBoard() { hideVeil(); renderBoard();
+ clearSingleArm();
+ if (!$("mapPanel").hidden) renderMap();
  $("closeBoardBtn").textContent = !$("mapPanel").hidden ? "回到走廊" : panelBackLabel();
  $("boardPanel").hidden = false; syncUnderlay();
  try { $("closeBoardBtn").focus({ preventScroll: true }); } catch (e) {} }
@@ -15061,8 +15454,8 @@ never a straight gold seam across it */
  ["collectionBtn", "collectionBtn2", "collectionBtn3", "gCollectionBtn"].forEach(function (id) {
  $(id).addEventListener("click", openCollection);
  });
- $("closeCollectionBtn").addEventListener("click", function () { $("collectionPanel").hidden = true; ensurePanelVisible(); });
- $("closeCollectionBtnTop").addEventListener("click", function () { $("collectionPanel").hidden = true; ensurePanelVisible(); });
+ $("closeCollectionBtn").addEventListener("click", function () { clearSingleArm(); $("collectionPanel").hidden = true; ensurePanelVisible(); });
+ $("closeCollectionBtnTop").addEventListener("click", function () { clearSingleArm(); $("collectionPanel").hidden = true; ensurePanelVisible(); });
  $("closePuzzleBtn").addEventListener("click", function () {
  $("puzzlePanel").hidden = true;
  clearPieceSelection();
@@ -15152,6 +15545,9 @@ never a straight gold seam across it */
  var file = this.files && this.files[0];
  this.value = "";
  if (!file) return;
+ if (file.size > 262144) {
+ toast(LT("這個檔案太大了，換一個匯出的榜單檔案試試",
+ "That file is too large - try an exported leaderboard file")); return; }
  var reader = new FileReader();
  reader.onload = function () {
  try {
@@ -15159,10 +15555,9 @@ never a straight gold seam across it */
  var incoming = Array.isArray(data) ? data : data.entries;
  if (!Array.isArray(incoming)) throw new Error("bad file");
  var seen = {}, merged = [];
- safeBoard().concat(incoming).forEach(function (r) {
- if (!r || !isFinite(Number(r.score))) return;
- var entry = { name: String(r.name || "Opal 粉絲").slice(0, 12), score: Number(r.score),
- date: String(r.date || ""), scene: String(r.scene || ""), maxCombo: Number(r.maxCombo) || 0 };
+ safeBoard().concat(incoming.slice(0, 100)).forEach(function (r) {
+ var entry = saneBoardEntry(r);
+ if (!entry) return;
  var key = entry.name + "|" + entry.score + "|" + entry.date + "|" + entry.scene;
  if (seen[key]) return;
  seen[key] = true; merged.push(entry);
@@ -15341,7 +15736,7 @@ Object.assign(D,{
 "開始夜航":"Start the flight",
 "收集":"collect","+1心":"+1 heart","-1心":"-1 heart","-半心":"-half heart",
 "Opal 開心地說：「對，就是這樣！委託人沒說出口的，你都猜到了。」":"Opal beams: \"Yes, exactly! You guessed even what the commissioner never said.\"",
-"基準版「星夜降落」v206 · 2026-12-28":"Baseline \u201cStarry Landing\u201d v206 \u00b7 2026-12-28",
+"基準版「星夜降落」v211 · 2026-12-30":"Baseline \u201cStarry Landing\u201d v211 \u00b7 2026-12-30",
 "朋友匯出的榜單檔案可以匯入合併，大家的紀錄就能排在同一張榜上。大家即時共看同一榜需要線上後端，尚未啟用。":"Import a friend's exported board file to merge everyone's records onto one board. A live shared board needs an online backend, not enabled yet.",
 "匯出榜單":"Export board",
 "匯入朋友的榜單":"Import a friend's board"});
@@ -15389,6 +15784,19 @@ Object.assign(D,{
 "極光漸層星點":"Aurora Gradient Stardust",
 "水墨暈染":"Ink Wash",
 "玫瑰金箔漸層":"Rose Gold Foil Gradient"});
+Object.assign(D,{
+"隨機一幅已選好。離開主航線累積總分不保留，再按一次確定。":"A random painting is picked. Leaving the main route drops its cumulative total - press again to confirm.",
+"裝飾能力已滿 2 / 2：再點新裝飾不會清掉原本兩件，先卸下一件再換。":"Accessory abilities are full (2 / 2): tapping a new piece will not clear the two worn - take one off first, then swap.",
+"爪中只能拿一件，已放下調色盤與畫筆。":"Only one thing fits in her paw - the palette and brush are put down.",
+"爪中只能拿一件，已放下燭光小蠟燭。":"Only one thing fits in her paw - the little candle is put down.",
+"調色盤與畫筆・爪中手持":"Palette and brush - held in her paw",
+"燭光小蠟燭・爪中手持":"Little candle - held in her paw",
+"：拿著中。":": holding it now."});
+/* tester patrol v209: puzzle/story reward-context wording */
+Object.assign(D,{
+"凹凸接口對上了就會拼合。拼完會得到委託人的裝飾。":"Knobs and blanks fit together. Finish it to receive the commissioner's accessory.",
+"拼完了！委託人的裝飾已經收進收藏冊。":"Done! The commissioner's accessory is in your collection book.",
+"這個檔案太大了，換一個匯出的榜單檔案試試":"That file is too large - try an exported leaderboard file"});
 var LANG_KEY = "opal-gallery-lang-v1";
 var mode = "zh";
 try { var saved = window.localStorage.getItem(LANG_KEY); if (saved==="zh"||saved==="en") mode = saved; } catch(e){}
@@ -15413,6 +15821,11 @@ function T(s){
     [/^\u25b6 繼續夜航・第 (\d+) 幅$/, function(a){return "\u25b6 Continue \u00b7 painting "+a;}],
     [/^繼續夜航・第 (\d+) 幅$/, function(a){return "Continue \u00b7 painting "+a;}],
     [/^▶ 依順序繼續：(.+)$/, function(a){return "▶ Continue in order: "+T(a);}],
+    [/^已選：(.+?)・(.+)。離開主航線累積總分不保留，再按一次確定。$/, function(a,b){return "Picked: "+T(a)+" - "+T(b)+". Leaving the main route drops its cumulative total - press again to confirm.";}],
+    [/^裝飾能力已滿 2 \/ 2，先卸下一件再換「(.+)」；原本穿戴的不會被清掉。$/, function(a){return "Accessory abilities are full (2 / 2). Take one piece off before swapping in \""+T(a)+"\" - what she is wearing will not be cleared.";}],
+    [/^同部位已換下「(.+)」。$/, function(a){return "Same spot - \""+T(a)+"\" was swapped out.";}],
+    [/^披肩與換裝不疊穿，已換下「(.+)」。$/, function(a){return "Capelets and outfits never layer - \""+T(a)+"\" was taken off.";}],
+    [/^爪中只能拿一件，已放下「(.+)」。$/, function(a){return "Only one thing fits in her paw - \""+T(a)+"\" is put down.";}],
     [/^還沒飛過 (\d+) 幅，隨機或依順序都會選還沒飛過的。$/, function(a){return a+(a==="1"?" painting":" paintings")+" not flown yet - random and in-order both pick from those.";}],
     [/^可選 (\d+) 幅，含已飛過的，可重玩刷高分、補收集。$/, function(a){return a+" paintings to choose from, including ones already flown - replay for score and collection.";}],
     [/^(.+?)說：「([\s\S]+)」Opal 小聲說：「([\s\S]+)」$/, function(a,b,c){return T(a)+' says: "'+T(b)+'" Opal whispers: "'+T(c)+'"';}],
@@ -15524,7 +15937,7 @@ function T(s){
     [/^先跳過飛行——把已經收集的碎片拼回去給(.+)。$/, function(a){return "Flight skipped for now - piece what you have collected back together for "+T(a)+".";}],
     [/^生命 ([\d.]+) \/ (\d+) 顆心$/, function(a,b){return "Hearts "+a+" / "+b;}],
     [/^Opal：「這題先『(.+?)』，最容易找到答案。」$/, function(a){return "Opal: \"For this one, start with '"+T(a)+"'; it leads to the answer most easily.\"";}],
-    [/^從檢查點繼續這一幅，生命回 2——本關 \+(\d+) 分保留著$/, function(a){return "Continuing this painting from the checkpoint, hearts back to 2 - this painting's +"+a+" points are kept";}],
+    [/^從檢查點繼續這一幅，生命回 2——回到檢查點時的分數，這一段重新飛$/, function(){return "Continuing this painting from the checkpoint, hearts back to 2 - score back to the checkpoint, this stretch reflown";}],
     [/^「這個也送你——『(.+?)』（(.+?)），穿上它，下一幅畫會更好飛。」$/, function(a,b){return "\"This is for you too - '"+T(a)+"' ("+T(b)+"). Wear it, and the next painting will be easier to fly.\"";}],
     [/^還差一點——([\s\S]+)。$/, function(a){return "Almost there - "+T(a)+".";}],
     [/^飛完了——把收集的碎片拼回去給(.+)。$/, function(a){return "Flight complete - piece what you collected back together for "+T(a)+".";}],
@@ -15533,9 +15946,9 @@ function T(s){
     [/^拼回來了！(.+?)在畫廊等你道謝。$/, function(a){return "Pieced back together! "+T(a)+" is waiting in the gallery to thank you.";}],
     [/^碎片集齊 9 片！飛完把這幅畫拼回去給(.+)$/, function(a){return "All 9 pieces collected! After the flight, piece this painting back together for "+T(a);}],
     [/^回到剛才那一關，繼續飛——本關 \+(\d+)(（單幅結算）|・總分 (\d+))$/, function(a,b,c){return "Back to that level, keep flying - this painting +"+a+(c?" - total "+c:" (single-painting scoring)");}],
-    [/^飛到一半了：([\s\S]+)（補血鈴鐺來了）$/, function(a){return "Halfway there: "+T(a)+" (a heart bell is coming)";}],
+    [/^飛進密集段了：([\s\S]+)（補血鈴鐺來了）$/, function(a){return "Into the busy stretch: "+T(a)+" (a heart bell is coming)";}],
     [/^快到了・畫面(上方|中央|下方)｜冒險線(\S+)有金券$/, function(a,b){return "Almost there - "+bandEn(a)+" of the picture | golden tickets on the adventure line "+b;}],
-    [/^快到了：([\s\S]+)$/, function(a){return "Almost there: "+T(a);}],
+    [/^飛進最後一段了：([\s\S]+)$/, function(a){return "Into the final stretch: "+T(a);}],
     [/^線索：(\S+) 沿畫面(上方|中央|下方)找寶物・碎片 (\d+)\/9$/, function(a,b,c){return "Clue: "+a+" look for the treasure in the "+bandEn(b)+" of the picture - pieces "+c+"/9";}],
     [/^線索・(.+?)（(\d+)\/4）(集齊了！飛完就可以猜故事|飛完就可以猜故事)$/, function(a,b,c){return "Clue - "+T(a)+" ("+b+"/4)"+(c.indexOf("集齊")>=0?" All collected! Guess the story after the flight":" Guess the story after the flight");}],
     [/^找到了！帶回去拼好畫，(.+?)在畫廊等你道謝（(\d+)\/(\d+)）$/, function(a,b,c){return "Found it! Bring it back and piece the painting together; "+T(a)+" waits in the gallery to thank you ("+b+"/"+c+")";}],
@@ -15552,13 +15965,13 @@ function T(s){
     [/^(.+?)毛色$/, function(a){return T(a)+" fur";}],
     [/^(「[\s\S]+」(?:、[\s\S]+)?)$/, function(a){
       return a.split("、").map(function(x){var q=x.match(/^「(.+)」$/);return q?"\""+(T(q[1])||q[1])+"\"":(T(x)||x);}).join(", ");}],
-    [/^你猜的故事（(.+?)，答對 (\d+)\/3，\+(\d+) 分(・金券 \+1（金券分 \+30）)?）：([\s\S]+) (?:真正的故事在下面，看看哪一題跟你想的不一樣。|真正的故事還鎖著，收集滿線索卡再來對照。)( 稱號「(.+?)」)?( 線索卡全齊了，完整的故事解說已經打開！| 還缺 (\d+) 張線索卡，缺的那幾段先鎖著，等你收集到再看。)( 這次跳過了飛行，故事獎勵先不發；飛完這一幅再猜，獎勵還在。| 這一幅的故事獎勵已經領過了，這次就當複習。)?$/,
+    [/^你猜的故事（(.+?)，答對 (\d+)\/3，\+(\d+) 分(・金券 \+1（金券分 \+30）)?）：([\s\S]+) (?:真正的故事在下面，看看哪一題跟你想的不一樣。|真正的故事還鎖著，收集滿線索卡再來對照。)( 稱號「(.+?)」)?( 線索卡全齊了，完整的故事解說已經打開！| 還缺 (\d+) 張線索卡，缺的那幾段先鎖著，等你收集到再看。)( 這次跳過了飛行，故事獎勵先不發；飛完這一幅再猜，獎勵還在。| 這一幅的故事獎勵已經領過了，這次就當複習。| 這次是展覽牆複習，故事獎勵留到飛完這一幅再領。)?$/,
       function(style,ok,pts,ticket,picks,titleWrap,title,rest,missing,note){
         var pickEn=picks.split(" ").map(function(x){return T(x)||x;}).join(" ");
         return "Your guessed story ("+(T(style)||style).replace(/!$/,"")+" - "+ok+"/3, +"+pts+" pts"+(ticket?", plus a golden ticket (+30 pts)":"")+"): "+pickEn+(missing?" The real story is still locked - collect the clue cards, then compare.":" The real story is below - see which question differed from what you imagined.")+(title?" Title \""+(T(title)||title)+"\"":"")+(missing?" Still "+missing+" clue card(s) missing; those acts stay locked until you collect them.":" All clue cards collected - the full explanation is open!")+(note?(note.indexOf("跳過")>=0?" You skipped the flight this time, so the story reward is not paid yet - fly this painting and guess again to earn it.":" This painting's story reward was already claimed; this round is just for review."):"");}],
     [/^「(.+?)」本關結算如下(，還破了本關最佳！|。)([\s\S]*)$/, function(a,b,c){return "\""+T(a)+"\" - this painting's results follow"+(b.indexOf("破")>=0?", and a new best for this painting!":".")+(c?" "+(T(c)||""):"");}],
     [/^Opal 張開空空的爪子，降落在漩渦星空下的村莊。主航線累積總分如下。([\s\S]*)$/, function(a){return "Paws open and empty, Opal lands in the village under the swirling starry sky. Main-route cumulative total below."+(a?" "+(T(a)||""):"");}],
-    [/^飛到「(.+?)」時生命用完了。從檢查點繼續這一幅，分數會保留；也可以(這一幅從頭飛|從第一幅開始主航線)。([\s\S]*)$/, function(a,b,c){return "Hearts ran out while flying \""+T(a)+"\". Continue this painting from the checkpoint and your score is kept; or "+(b.indexOf("主航線")>=0?"start the main route from the first painting":"fly it from the start")+"."+(c?T(c)||"":"");}],
+    [/^飛到「(.+?)」時生命用完了。從檢查點繼續這一幅，這一段重新飛、分數回到檢查點；也可以(這一幅從頭飛|從第一幅開始主航線)。([\s\S]*)$/, function(a,b,c){return "Hearts ran out while flying \""+T(a)+"\". Continue this painting from the checkpoint - this stretch is reflown and the score returns to the checkpoint; or "+(b.indexOf("主航線")>=0?"start the main route from the first painting":"fly it from the start")+"."+(c?T(c)||"":"");}],
     [/^(.+?)・(.+?)　本關 \+(\d+) 分(（單幅結算）|・主航線累積總分 (\d+) 分)　進度已留著，離開再回來也能繼續。$/, function(a,b,c,d,e){return T(a)+" - "+T(b)+"  This painting +"+c+" pts"+(e?" - main-route cumulative total "+e+" pts":" (single-painting scoring)")+"  Progress is saved; leave and come back to continue.";}],
     [/^委託線：找「(.+?)」(（未找到）)?・碎片 (\d+)\/9(・拼圖)?・故事卡 (\d+)\/4$/, function(a,b,c,d,e){return "Commission thread: find \""+T(a)+"\""+(b?" (not found yet)":"")+" - pieces "+c+"/9"+(d?" - puzzle done":"")+" - story cards "+e+"/4";}],
     [/^♪ (.+?)　\s*(?:(\S+) )?寶物(？？？未找到|已找回)(・本關最佳 (\d+) 分)?(・碎片 (\d+)\/9|・拼圖完成)(・(.+?)（(.+?)）)?$/, function(song,icon,found,bestWrap,best,fragWrap,frag,decorWrap,decor,ability){return "♪ "+(T(song)||song)+" · "+(icon?icon+" ":"")+(found.indexOf("未找到")>=0?"Treasure ??? not found yet":"Treasure recovered")+(best?" · Best "+best+" pts":"")+(frag?" · Pieces "+frag+"/9":" · Puzzle complete")+(decor?" · "+(T(decor)||decor)+" ("+(T(ability)||ability)+")":"");}],
