@@ -1100,6 +1100,8 @@ url("assets/hero-wide.jpg") center / cover no-repeat; }
  #storyPanel, #pausePanel { background:linear-gradient(180deg, rgba(8,14,44,.86), rgba(8,14,44,.78) 45%, rgba(10,12,34,.9)); }
  /* disabled primary action must look disabled */
  .big-btn:disabled { filter:grayscale(.55) brightness(.62); cursor:not-allowed; transform:none; box-shadow:none; }
+ /* tester patrol v212: ghost buttons had no disabled dimming, so a disabled random button looked live and taps silently did nothing */
+ .ghost-btn:disabled { filter:grayscale(.55) brightness(.62); cursor:not-allowed; transform:none; box-shadow:none; }
  /* puzzle actions overlapped each other */
  #puzzlePanel .ghost-btn, #puzzlePanel .big-btn { margin-top:10px; }
  /* exhibition wall locked frames: warm gallery wall, centred mark, emblem as corner seal */
@@ -2762,7 +2764,7 @@ body.flight-end-on #langBtn { display:none !important; }
  </div>
  <p class="controls-note">按住上升 · 拖曳轉向 · 雙擊衝刺<br>溫柔障礙扣半心，烏鴉與暴風雲扣一心</p>
  <button class="text-link-btn" id="restartLink" hidden>從第一幅重飛</button>
- <p class="baseline-line">基準版「星夜降落」v211 · 2026-12-30</p>
+ <p class="baseline-line">基準版「星夜降落」v213 · 2026-12-30</p>
  </section>
 
  <section class="overlay" id="pausePanel" hidden>
@@ -3075,7 +3077,7 @@ body.flight-end-on #langBtn { display:none !important; }
  spacing in seconds on 390px and 1440px alike; the paceScale cap
  above only slows the on-screen pixel speed on wide stages, which
  lengthens obstacle warning time there instead of shortening it. */
- var BASELINE = { name: "星夜降落", version: "v211", date: "2026-12-30" };
+ var BASELINE = { name: "星夜降落", version: "v213", date: "2026-12-30" };
  window.__opalBaseline = BASELINE;
  function flightPace() { return 1; }
  function sizeScale() { return viewScale() / 0.848; }
@@ -9440,6 +9442,9 @@ ctx.restore();
  puzzleStore.done = saneBoolArr(puzzleStore.done, SCENES.length);
  puzzleStore.treasure = saneBoolArr(puzzleStore.treasure, SCENES.length);
  puzzleStore.cleared = saneBoolArr(puzzleStore.cleared, SCENES.length);
+ /* tester patrol v212: a corridor random/in-order draw may land on a
+    still-locked unflown painting; drawing it unlocks it for good */
+ puzzleStore.unlocked = saneBoolArr(puzzleStore.unlocked, SCENES.length);
 /* older saves have no flown list: assume their cleared paintings were
    flown (already-owned milestone decors stay owned either way) */
 puzzleStore.flown = Array.isArray(puzzleStore.flown)
@@ -10577,6 +10582,7 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  function isUnlocked(idx) {
  var at = UNLOCK_ORDER.indexOf(idx);
  if (at <= 0) return true;
+ if (puzzleStore.unlocked && puzzleStore.unlocked[idx]) return true;
  if (puzzleStore.cleared[idx] || puzzleStore.treasure[idx]) return true;
  return !!puzzleStore.cleared[UNLOCK_ORDER[at - 1]];
  }
@@ -10584,7 +10590,9 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
     artist / nation split and no flip-book level select — just
     fly a random painting or continue in order. The only-new
     checkbox (on by default) limits both entries to paintings
-    not flown through yet; unchecking it allows replays. */
+    not flown through yet - across all 50, locked ones included,
+    and drawing one unlocks it; unchecking it allows replays of
+    already-flown unlocked paintings. */
  var onlyNewFlights = true;
  function flownThrough(idx) {
  /* "沒飛過" means exactly that: a skipped flight sets cleared (to
@@ -10594,9 +10602,32 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  puzzleStore.treasure[idx]);
  }
  function corridorPool() {
+ /* tester patrol v212 (tester-corrected rule): random means "not
+    one I have already flown" - with only-new on, the pool is every
+    unflown painting among all 50, still-locked ones included, so
+    the pool can never sit empty while unflown paintings remain
+    (the old unlocked-only pool dead-ended exactly there). Only
+    unchecking only-new brings already-flown paintings back. */
  return UNLOCK_ORDER.filter(function (i) {
- return isUnlocked(i) && (!onlyNewFlights || !flownThrough(i));
+ return onlyNewFlights ? !flownThrough(i) : isUnlocked(i);
  });
+ }
+ function markCorridorUnlock(idx) {
+ if (idx >= 0 && !isUnlocked(idx)) {
+ puzzleStore.unlocked[idx] = true;
+ savePuzzleStore();
+ }
+ }
+ /* tester patrol v212: the pool now only empties when all 50 have
+    been flown with only-new on. Tapping either entry then
+    auto-unchecks only-new and replays instead of dead-ending (the
+    old disabled random button looked live and taps silently did
+    nothing). Returns true when it flipped the checkbox. */
+ function corridorReplayFallback() {
+ if (corridorPool().length) return false;
+ onlyNewFlights = false;
+ renderMap();
+ return true;
  }
  function nextSequentialIdx() {
  var pool = corridorPool();
@@ -10620,16 +10651,22 @@ if (urgent) bake(); else queuePrebake("gar" + oi, bake);
  $("onlyNewChk").checked = onlyNewFlights;
  var pool = corridorPool(), seq = nextSequentialIdx();
  var seqBtn = $("seqBtn"), randomBtn = $("randomBtn2");
- seqBtn.disabled = seq < 0;
+ /* empty pool only happens with only-new on and all 50 flown:
+    keep both entries tappable so the tap auto-unchecks and replays
+    (corridorReplayFallback) instead of silently doing nothing */
+ seqBtn.disabled = false;
  seqBtn.textContent = seq >= 0
  ? "▶ 依順序繼續：" + SCENES[seq].artist + "・" + SCENES[seq].name
- : "依順序繼續（都飛過了）";
- randomBtn.disabled = !pool.length;
- randomBtn.textContent = "隨機一幅";
+ : "依順序繼續（都飛過了・重玩）";
+ randomBtn.disabled = false;
+ randomBtn.textContent = pool.length ? "隨機一幅" : "隨機一幅（重玩）";
+ var lockedInPool = pool.filter(function (i) { return !isUnlocked(i); }).length;
  $("corridorStatus").textContent = !pool.length
- ? "已解鎖的都飛過了，取消勾選就能重玩。"
+ ? SCENES.length + " 幅都飛過了。按隨機一幅或依順序繼續，會自動取消勾選「只選沒飛過的」並重玩。"
  : onlyNewFlights
- ? "還沒飛過 " + pool.length + " 幅，隨機或依順序都會選還沒飛過的。"
+ ? (lockedInPool
+ ? "還沒飛過 " + pool.length + " 幅（含未解鎖 " + lockedInPool + " 幅），隨機或依順序都會選還沒飛過的，選中即解鎖。"
+ : "還沒飛過 " + pool.length + " 幅，隨機或依順序都會選還沒飛過的。")
  : "可選 " + pool.length + " 幅，含已飛過的，可重玩刷高分、補收集。";
  }
  function panelBackLabel() {
@@ -15192,21 +15229,32 @@ never a straight gold seam across it */
     Arming also says so in the status line, so the first tap never
     looks like it did nothing. */
  $("randomBtn2").addEventListener("click", function () {
+ var replayed = corridorReplayFallback();
  var idx = singleArmBtn === this && randomArmIdx >= 0 ? randomArmIdx : randomSceneIdx();
- if (idx < 0) return;
+ if (idx < 0) { $("corridorStatus").textContent = "目前沒有可飛的畫作。"; return; }
  if (!startSingle(idx, false, this)) {
  randomArmIdx = idx;
- $("corridorStatus").textContent =
- "隨機一幅已選好。離開主航線累積總分不保留，再按一次確定。";
+ $("corridorStatus").textContent = replayed
+ ? "都飛過了，已自動取消勾選，隨機重玩這一幅。離開主航線累積總分不保留，再按一次確定。"
+ : "隨機一幅已選好。離開主航線累積總分不保留，再按一次確定。";
+ } else {
+ markCorridorUnlock(idx);
+ if (replayed) toast("都飛過了，已自動取消勾選「只選沒飛過的」，隨機重玩。", 3.4);
  }
  });
  $("seqBtn").addEventListener("click", function () {
+ var replayed = corridorReplayFallback();
  var idx = singleArmBtn === this && seqArmIdx >= 0 ? seqArmIdx : nextSequentialIdx();
- if (idx < 0) return;
+ if (idx < 0) { $("corridorStatus").textContent = "目前沒有可飛的畫作。"; return; }
  if (!startSingle(idx, false, this)) {
  seqArmIdx = idx;
- $("corridorStatus").textContent = "已選：" + SCENES[idx].artist +
+ $("corridorStatus").textContent = (replayed
+ ? "都飛過了，已自動取消勾選，依順序重玩："
+ : "已選：") + SCENES[idx].artist +
  "・" + SCENES[idx].name + "。離開主航線累積總分不保留，再按一次確定。";
+ } else {
+ markCorridorUnlock(idx);
+ if (replayed) toast("都飛過了，已自動取消勾選「只選沒飛過的」，依順序重玩。", 3.4);
  }
  });
  $("onlyNewChk").addEventListener("change", function () {
@@ -15736,7 +15784,7 @@ Object.assign(D,{
 "開始夜航":"Start the flight",
 "收集":"collect","+1心":"+1 heart","-1心":"-1 heart","-半心":"-half heart",
 "Opal 開心地說：「對，就是這樣！委託人沒說出口的，你都猜到了。」":"Opal beams: \"Yes, exactly! You guessed even what the commissioner never said.\"",
-"基準版「星夜降落」v211 · 2026-12-30":"Baseline \u201cStarry Landing\u201d v211 \u00b7 2026-12-30",
+"基準版「星夜降落」v213 · 2026-12-30":"Baseline \u201cStarry Landing\u201d v213 \u00b7 2026-12-30",
 "朋友匯出的榜單檔案可以匯入合併，大家的紀錄就能排在同一張榜上。大家即時共看同一榜需要線上後端，尚未啟用。":"Import a friend's exported board file to merge everyone's records onto one board. A live shared board needs an online backend, not enabled yet.",
 "匯出榜單":"Export board",
 "匯入朋友的榜單":"Import a friend's board"});
@@ -15797,6 +15845,15 @@ Object.assign(D,{
 "凹凸接口對上了就會拼合。拼完會得到委託人的裝飾。":"Knobs and blanks fit together. Finish it to receive the commissioner's accessory.",
 "拼完了！委託人的裝飾已經收進收藏冊。":"Done! The commissioner's accessory is in your collection book.",
 "這個檔案太大了，換一個匯出的榜單檔案試試":"That file is too large - try an exported leaderboard file"});
+/* tester patrol v212: corridor all-flown replay fallback wording */
+Object.assign(D,{
+"依順序繼續（都飛過了・重玩）":"Continue in order (all flown - replay)",
+"隨機一幅（重玩）":"Random painting (replay)",
+"50 幅都飛過了。按隨機一幅或依順序繼續，會自動取消勾選「只選沒飛過的」並重玩。":"All 50 paintings have been flown. Tap Random painting or Continue in order and \"Only paintings not flown yet\" unchecks itself so you can replay.",
+"都飛過了，已自動取消勾選，隨機重玩這一幅。離開主航線累積總分不保留，再按一次確定。":"All flown, so the only-new box unchecked itself - replaying a random painting. Leaving the main route drops its cumulative total - press again to confirm.",
+"都飛過了，已自動取消勾選「只選沒飛過的」，隨機重玩。":"All flown - \"Only paintings not flown yet\" unchecked itself. Replaying a random painting.",
+"都飛過了，已自動取消勾選「只選沒飛過的」，依順序重玩。":"All flown - \"Only paintings not flown yet\" unchecked itself. Replaying in order.",
+"目前沒有可飛的畫作。":"No painting is available to fly right now."});
 var LANG_KEY = "opal-gallery-lang-v1";
 var mode = "zh";
 try { var saved = window.localStorage.getItem(LANG_KEY); if (saved==="zh"||saved==="en") mode = saved; } catch(e){}
@@ -15822,11 +15879,14 @@ function T(s){
     [/^繼續夜航・第 (\d+) 幅$/, function(a){return "Continue \u00b7 painting "+a;}],
     [/^▶ 依順序繼續：(.+)$/, function(a){return "▶ Continue in order: "+T(a);}],
     [/^已選：(.+?)・(.+)。離開主航線累積總分不保留，再按一次確定。$/, function(a,b){return "Picked: "+T(a)+" - "+T(b)+". Leaving the main route drops its cumulative total - press again to confirm.";}],
+    [/^都飛過了，已自動取消勾選，依順序重玩：(.+?)・(.+)。離開主航線累積總分不保留，再按一次確定。$/, function(a,b){return "All flown, so the only-new box unchecked itself - replaying in order: "+T(a)+" - "+T(b)+". Leaving the main route drops its cumulative total - press again to confirm.";}],
     [/^裝飾能力已滿 2 \/ 2，先卸下一件再換「(.+)」；原本穿戴的不會被清掉。$/, function(a){return "Accessory abilities are full (2 / 2). Take one piece off before swapping in \""+T(a)+"\" - what she is wearing will not be cleared.";}],
     [/^同部位已換下「(.+)」。$/, function(a){return "Same spot - \""+T(a)+"\" was swapped out.";}],
     [/^披肩與換裝不疊穿，已換下「(.+)」。$/, function(a){return "Capelets and outfits never layer - \""+T(a)+"\" was taken off.";}],
     [/^爪中只能拿一件，已放下「(.+)」。$/, function(a){return "Only one thing fits in her paw - \""+T(a)+"\" is put down.";}],
     [/^還沒飛過 (\d+) 幅，隨機或依順序都會選還沒飛過的。$/, function(a){return a+(a==="1"?" painting":" paintings")+" not flown yet - random and in-order both pick from those.";}],
+    [/^還沒飛過 (\d+) 幅（含未解鎖 (\d+) 幅），隨機或依順序都會選還沒飛過的，選中即解鎖。$/, function(a,b){return a+(a==="1"?" painting":" paintings")+" not flown yet ("+b+" still locked) - random and in-order both pick from those, and the pick unlocks it.";}],
+    [/^(\d+) 幅都飛過了。按隨機一幅或依順序繼續，會自動取消勾選「只選沒飛過的」並重玩。$/, function(a){return "All "+a+" paintings have been flown. Tap Random painting or Continue in order and \"Only paintings not flown yet\" unchecks itself so you can replay.";}],
     [/^可選 (\d+) 幅，含已飛過的，可重玩刷高分、補收集。$/, function(a){return a+" paintings to choose from, including ones already flown - replay for score and collection.";}],
     [/^(.+?)說：「([\s\S]+)」Opal 小聲說：「([\s\S]+)」$/, function(a,b,c){return T(a)+' says: "'+T(b)+'" Opal whispers: "'+T(c)+'"';}],
     [/^(.+?)說完了。Opal：「([\s\S]+)」$/, function(a,b){return T(a)+' has finished. Opal: "'+T(b)+'"';}],

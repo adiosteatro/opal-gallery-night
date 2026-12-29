@@ -6,7 +6,7 @@
 
 A cozy browser game: fly with Opal the bunny through 50 famous paintings by Van Gogh, Monet, Klimt, Mucha and Hokusai. Take commissions, gather clues, guess each painting's story, collect stars, solve puzzles, dress Opal up, and walk the gallery at night. A watercolor art game about famous paintings — no download, works on phone and desktop, in Chinese and English.
 
-- **基準版**：「星夜降落」v211（2026-12-30）
+- **基準版**：「星夜降落」v213（2026-12-30）
 - **形式**：純靜態網頁遊戲，手機與電腦都能玩，每幅秒數、生成節奏、計分兩邊一致；寬螢幕電腦版捲動速度已封頂（約 354px/s），障礙反應時間比手機更寬裕，不再因螢幕寬而飛太快
 - **語言**：中文／English 可切換，一次顯示一種
 
@@ -20,7 +20,7 @@ A cozy browser game: fly with Opal the bunny through 50 famous paintings by Van 
 4. **畫廊** — 拼完解鎖畫廊介紹與名畫背後的故事；展覽牆記錄每一幅的完成狀態，點已完成的畫可重看解說。
 5. **換裝與收藏** — 飛行收集到的裝飾、名畫服裝、披肩斗篷與毛色都能在衣櫃穿戴，部分裝飾帶有飛行能力；賞畫時 Opal 會穿著你最高分那場的穿搭。
 
-選畫不分主題，可依順序或隨機，也可只選還沒飛過的畫；重玩可以刷高分、補收集。
+選畫不分主題，可依順序或隨機。勾選「只選沒飛過的」時，隨機與依順序都從全部 50 幅中還沒飛過的選（含尚未解鎖的，選中即解鎖）；取消勾選才可重玩已飛過的，刷高分、補收集。
 
 ## 排行榜（匯出／匯入）
 
