@@ -6,7 +6,7 @@
 
 A cozy browser game: fly with Opal the bunny through 50 famous paintings by Van Gogh, Monet, Klimt, Mucha and Hokusai. Take commissions, gather clues, guess each painting's story, collect stars, solve puzzles, dress Opal up, and walk the gallery at night. A watercolor art game about famous paintings — no download, works on phone and desktop, in Chinese and English.
 
-- **基準版**：「星夜降落」v213（2026-12-30）
+- **基準版**：「星夜降落」v216（2026-12-30）
 - **形式**：純靜態網頁遊戲，手機與電腦都能玩，每幅秒數、生成節奏、計分兩邊一致；寬螢幕電腦版捲動速度已封頂（約 354px/s），障礙反應時間比手機更寬裕，不再因螢幕寬而飛太快
 - **語言**：中文／English 可切換，一次顯示一種
 
@@ -67,7 +67,7 @@ README.md       本說明
 
 ### 步驟 3：Commit（確認提交）
 
-上傳區下方填一句說明（例如 `星夜降落 v188 基準版`），按 **Commit changes**。
+上傳區下方填一句說明（例如 `星夜降落 v216 基準版`），按 **Commit changes**。
 **意義**：上傳只是暫存，Commit 才算正式把這批檔案寫進 repo 的版本紀錄；之後每次更新也都靠 Commit 留下可回溯的版本。
 
 ### 步驟 4：啟用 GitHub Pages
